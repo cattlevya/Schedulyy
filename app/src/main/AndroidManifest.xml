@@ -1,11 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- File manifest utama Android: Mendaftarkan konfigurasi, hak akses (permission), dan komponen aplikasi ke sistem operasi -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Izin Akses Internet: Dibutuhkan untuk memanggil API Gemini REST AI untuk fitur scanner silabus jadwal -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Izin Notifikasi: Sejak Android 13 (Tiramisu / API 33), aplikasi wajib meminta izin POST_NOTIFICATIONS agar notifikasi reminder dapat muncul -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Izin Boot Completed: Mengizinkan aplikasi menerima sinyal broadcast saat perangkat HP selesai restart/booting -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- 
+      Tag <application>: Konfigurasi utama tingkat aplikasi
+      - android:name=".SchedulyyApp": Menghubungkan kelas Application kustom tempat inisialisasi Hilt dan channel notifikasi
+      - android:allowBackup="false": Mematikan auto backup cloud demi keamanan data privasi pengguna
+      - android:label: Nama aplikasi yang tampil di beranda HP
+      - android:theme: Tema dasar Android
+    -->
     <application
         android:name=".SchedulyyApp"
         android:allowBackup="false"
@@ -17,22 +30,34 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Schedulyy">
 
+        <!-- 
+          Activity Utama: Layar Activity tunggal tempat Jetpack Compose berjalan (Single Activity Architecture)
+          - android:exported="true": Wajib bernilai true jika memiliki launcher intent-filter agar sistem OS bisa membukanya dari beranda HP
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
+                <!-- Menandakan ini adalah aksi utama saat aplikasi pertama dibuka -->
                 <action android:name="android.intent.action.MAIN" />
+                <!-- Menandakan ikon aplikasi akan muncul di daftar aplikasi HP pengguna -->
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <!-- Fase 7: Auto-reschedule pengingat setelah reboot -->
+        <!-- 
+          BroadcastReceiver BootReceiver: Menangkap sinyal ketika HP pengguna baru dinyalakan kembali atau setelah update aplikasi.
+          Fungsi: Menjadwalkan ulang seluruh alarm/reminder tugas yang hilang saat HP mati.
+        -->
         <receiver
             android:name=".data.notification.BootReceiver"
             android:exported="true">
             <intent-filter>
+                <!-- Sinyal standar OS saat HP selesai menyala / booting -->
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <!-- Sinyal saat versi aplikasi selesai diperbarui di HP pengguna -->
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- Sinyal boot untuk beberapa vendor perangkat tertentu (misal HTC / Xiaomi MIUI) -->
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>

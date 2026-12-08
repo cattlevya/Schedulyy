@@ -27,9 +27,7 @@ class GeminiScheduleExtractor @Inject constructor(
         if (images.isEmpty()) {
             return@withContext Result.failure(IllegalArgumentException("Tidak ada gambar yang dipilih."))
         }
-
         val prompt = GeminiPromptBuilder.buildSystemPrompt(spaceName, existingCourses)
-
         val parts = mutableListOf<GeminiPartDto>()
         parts.add(GeminiPartDto(text = prompt))
         for (img in images) {
@@ -42,7 +40,6 @@ class GeminiScheduleExtractor @Inject constructor(
                 )
             )
         }
-
         val request = GeminiGenerateContentRequest(
             contents = listOf(GeminiContentDto(parts = parts)),
             generationConfig = GeminiGenerationConfigDto(
@@ -50,7 +47,6 @@ class GeminiScheduleExtractor @Inject constructor(
                 temperature = 0.1f
             )
         )
-
         val firstAttemptResult = geminiClient.generateContent(apiKey, model, request)
         if (firstAttemptResult.isFailure) {
             return@withContext Result.failure(firstAttemptResult.exceptionOrNull() ?: Exception("Gagal menghubungi Gemini API"))
@@ -62,14 +58,10 @@ class GeminiScheduleExtractor @Inject constructor(
         if (rawJsonText.isNullOrBlank()) {
             return@withContext Result.failure(Exception("Gemini tidak mengembalikan teks atau respons kosong."))
         }
-
-        // Parse JSON (mencoba parse pertama)
         val parsed = parseJsonTolerant(rawJsonText)
         if (parsed != null) {
             return@withContext Result.success(mapDtoToScanReview(parsed))
         }
-
-        // Retry 1x (§6.6: bila JSON rusak atau terpotong, coba ulang 1 kali)
         val retryParts = parts.toMutableList()
         retryParts.add(GeminiPartDto(text = "PENTING: Respons JSON sebelumnya tidak valid atau terpotong. Tolong ulangi dan keluarkan HANYA JSON murni yang lengkap dan valid sesuai format skema."))
 
@@ -91,6 +83,7 @@ class GeminiScheduleExtractor @Inject constructor(
             }
         }
 
+        // Mengembalikan error jika setelah retry data tetap tidak dapat di-parse
         Result.failure(Exception("Gagal membaca struktur jadwal dari gambar. Pastikan gambar cukup jelas dan coba lagi."))
     }
 
@@ -104,7 +97,7 @@ class GeminiScheduleExtractor @Inject constructor(
         return try {
             json.decodeFromString<GeminiExtractionResponseDto>(clean)
         } catch (e: Exception) {
-            // Coba ambil substring dari kurung kurawal pertama ke terakhir
+            // Fallback: cari indeks kurung kurawal pertama '{' dan kurung kurawal terakhir '}'
             val startIndex = clean.indexOf('{')
             val endIndex = clean.lastIndexOf('}')
             if (startIndex != -1 && endIndex > startIndex) {
@@ -131,7 +124,7 @@ class GeminiScheduleExtractor @Inject constructor(
                 room = s.room,
                 lecturer = s.lecturer,
                 confidence = s.confidence,
-                isSelected = true
+                isSelected = true // Secara default dicentang untuk dipilih oleh user
             )
         }
 
@@ -151,7 +144,7 @@ class GeminiScheduleExtractor @Inject constructor(
                 priority = priority,
                 sourceSnippet = t.sourceSnippet,
                 confidence = t.confidence,
-                isSelected = true
+                isSelected = true // Secara default dicentang
             )
         }
 

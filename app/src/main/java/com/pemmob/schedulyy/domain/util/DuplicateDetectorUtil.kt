@@ -11,6 +11,12 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+/**
+ * [Object: DuplicateDetectorUtil]
+ * Utilitas domain untuk mendeteksi potensi duplikasi (deduplikasi)
+ * antara data baru hasil scan AI dengan data yang sudah tersimpan di database lokal.
+ * Mencegah jadwal kuliah atau tugas ganda terinput tanpa sengaja.
+ */
 object DuplicateDetectorUtil {
 
     fun normalizeTitle(title: String): String {
@@ -26,6 +32,7 @@ object DuplicateDetectorUtil {
         return candidates.map { candidate ->
             val normCandidateName = candidate.courseName.trim().lowercase()
 
+            // Mencari sesi yang cocok di seluruh mata kuliah lokal
             val duplicateSession = existingCourses.flatMap { courseWithSessions ->
                 val courseName = courseWithSessions.course.name.trim().lowercase()
                 courseWithSessions.sessions.map { session ->
@@ -42,7 +49,7 @@ object DuplicateDetectorUtil {
                 candidate.copy(
                     isDuplicate = true,
                     duplicateWarning = "Sesi kelas ${candidate.courseName} pada hari ini pukul ${candidate.startTime} sudah ada di jadwal kamu.",
-                    isSelected = false // Default unselected jika duplikat
+                    isSelected = false // Default unselected jika duplikat agar pengguna tidak salah memasukkan dua kali
                 )
             } else {
                 candidate

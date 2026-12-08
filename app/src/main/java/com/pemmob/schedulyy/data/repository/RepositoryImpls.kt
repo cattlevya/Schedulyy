@@ -1,5 +1,7 @@
 package com.pemmob.schedulyy.data.repository
 
+import androidx.room.withTransaction
+import com.pemmob.schedulyy.data.local.SchedulyyDatabase
 import com.pemmob.schedulyy.data.local.dao.ClassSessionDao
 import com.pemmob.schedulyy.data.local.dao.CourseDao
 import com.pemmob.schedulyy.data.local.dao.CourseWithSessions
@@ -31,6 +33,7 @@ import javax.inject.Singleton
 
 @Singleton
 class TaskRepositoryImpl @Inject constructor(
+    private val database: SchedulyyDatabase,
     private val taskDao: TaskDao,
     private val subTaskDao: SubTaskDao
 ) : TaskRepository {
@@ -45,16 +48,29 @@ class TaskRepositoryImpl @Inject constructor(
         taskDao.getTaskWithSubTasks(id)
 
     override suspend fun insertTask(task: TaskEntity, subTasks: List<SubTaskEntity>): Long {
-        val taskId = taskDao.insert(task)
-        if (subTasks.isNotEmpty()) {
-            val mapped = subTasks.map { it.copy(taskId = taskId) }
-            subTaskDao.insertAll(mapped)
+        return database.withTransaction {
+            val taskId = taskDao.insert(task)
+            if (subTasks.isNotEmpty()) {
+                val mapped = subTasks.mapIndexed { index, sub -> sub.copy(taskId = taskId, position = index) }
+                subTaskDao.insertAll(mapped)
+            }
+            taskId
         }
-        return taskId
     }
 
     override suspend fun updateTask(task: TaskEntity) {
         taskDao.update(task)
+    }
+
+    override suspend fun updateTaskWithSubTasks(task: TaskEntity, subTasks: List<SubTaskEntity>) {
+        database.withTransaction {
+            taskDao.update(task)
+            subTaskDao.deleteByTaskId(task.id)
+            if (subTasks.isNotEmpty()) {
+                val mapped = subTasks.mapIndexed { index, sub -> sub.copy(taskId = task.id, position = index) }
+                subTaskDao.insertAll(mapped)
+            }
+        }
     }
 
     override suspend fun setTaskStatus(id: Long, status: TaskStatus) {
@@ -73,6 +89,7 @@ class TaskRepositoryImpl @Inject constructor(
 
 @Singleton
 class ScheduleRepositoryImpl @Inject constructor(
+    private val database: SchedulyyDatabase,
     private val courseDao: CourseDao,
     private val classSessionDao: ClassSessionDao,
     private val semesterDao: SemesterDao
@@ -94,20 +111,24 @@ class ScheduleRepositoryImpl @Inject constructor(
         courseDao.getCourseWithSessions(courseId)
 
     override suspend fun insertCourse(course: CourseEntity, sessions: List<ClassSessionEntity>): Long {
-        val courseId = courseDao.insert(course)
-        if (sessions.isNotEmpty()) {
-            val mapped = sessions.map { it.copy(courseId = courseId) }
-            classSessionDao.insertAll(mapped)
+        return database.withTransaction {
+            val courseId = courseDao.insert(course)
+            if (sessions.isNotEmpty()) {
+                val mapped = sessions.map { it.copy(courseId = courseId) }
+                classSessionDao.insertAll(mapped)
+            }
+            courseId
         }
-        return courseId
     }
 
     override suspend fun updateCourse(course: CourseEntity, sessions: List<ClassSessionEntity>) {
-        courseDao.update(course)
-        classSessionDao.deleteByCourseId(course.id)
-        if (sessions.isNotEmpty()) {
-            val mapped = sessions.map { it.copy(courseId = course.id) }
-            classSessionDao.insertAll(mapped)
+        database.withTransaction {
+            courseDao.update(course)
+            classSessionDao.deleteByCourseId(course.id)
+            if (sessions.isNotEmpty()) {
+                val mapped = sessions.map { it.copy(courseId = course.id) }
+                classSessionDao.insertAll(mapped)
+            }
         }
     }
 
@@ -126,14 +147,16 @@ class ScheduleRepositoryImpl @Inject constructor(
         semesterDao.getAllSemesters()
 
     override suspend fun saveSemester(semester: SemesterEntity): Long {
-        if (semester.active) {
-            semesterDao.deactivateAll()
-        }
-        return if (semester.id == 0L) {
-            semesterDao.insert(semester)
-        } else {
-            semesterDao.update(semester)
-            semester.id
+        return database.withTransaction {
+            if (semester.active) {
+                semesterDao.deactivateAll()
+            }
+            if (semester.id == 0L) {
+                semesterDao.insert(semester)
+            } else {
+                semesterDao.update(semester)
+                semester.id
+            }
         }
     }
 
@@ -148,6 +171,7 @@ class ScheduleRepositoryImpl @Inject constructor(
 
 @Singleton
 class SpaceRepositoryImpl @Inject constructor(
+    private val database: SchedulyyDatabase,
     private val spaceDao: SpaceDao,
     private val divisionDao: DivisionDao,
     private val prokerDao: ProkerDao,
@@ -170,43 +194,47 @@ class SpaceRepositoryImpl @Inject constructor(
         spaceDao.insert(space)
 
     override suspend fun insertSpaceWithTemplate(space: SpaceEntity, template: String): Long {
-        val spaceId = spaceDao.insert(space)
-        val defaultDivisions = when (template.uppercase()) {
-            "HIMPUNAN" -> listOf(
-                "Kesekretariatan" to "sky",
-                "Humas" to "mint",
-                "Pendidikan" to "butter",
-                "Minat Bakat" to "bubblegum",
-                "Media Kreatif" to "lilac"
-            )
-            "KEPANITIAAN" -> listOf(
-                "Acara" to "sky",
-                "Humas" to "mint",
-                "PDD" to "lilac",
-                "Konsumsi" to "butter",
-                "Perlengkapan" to "bubblegum",
-                "Dana Usaha" to "lime",
-                "Keamanan" to "sky"
-            )
-            "UKM" -> listOf(
-                "Latihan Rutin" to "mint",
-                "Pengurus" to "sky",
-                "Event" to "bubblegum"
-            )
-            else -> emptyList()
-        }
-
-        defaultDivisions.forEach { (name, colorKey) ->
-            divisionDao.insert(
-                DivisionEntity(
-                    spaceId = spaceId,
-                    name = name,
-                    colorKey = colorKey
+        return database.withTransaction {
+            val spaceId = spaceDao.insert(space)
+            val defaultDivisions = when (template.uppercase()) {
+                "HIMPUNAN" -> listOf(
+                    "Kesekretariatan" to "sky",
+                    "Humas" to "mint",
+                    "Pendidikan" to "butter",
+                    "Minat Bakat" to "bubblegum",
+                    "Media Kreatif" to "lilac"
                 )
-            )
-        }
+                "KEPANITIAAN" -> listOf(
+                    "Acara" to "sky",
+                    "Humas" to "mint",
+                    "PDD" to "lilac",
+                    "Konsumsi" to "butter",
+                    "Perlengkapan" to "bubblegum",
+                    "Dana Usaha" to "lime",
+                    "Keamanan" to "sky"
+                )
+                "UKM" -> listOf(
+                    "Latihan Rutin" to "mint",
+                    "Pengurus" to "sky",
+                    "Event" to "bubblegum"
+                )
+                else -> emptyList()
+            }
 
-        return spaceId
+            if (defaultDivisions.isNotEmpty()) {
+                divisionDao.insertAll(
+                    defaultDivisions.map { (name, colorKey) ->
+                        DivisionEntity(
+                            spaceId = spaceId,
+                            name = name,
+                            colorKey = colorKey
+                        )
+                    }
+                )
+            }
+
+            spaceId
+        }
     }
 
     override suspend fun archiveSpace(id: Long, archived: Boolean) {
@@ -217,7 +245,6 @@ class SpaceRepositoryImpl @Inject constructor(
         spaceDao.delete(space)
     }
 
-    // ─── Divisi ───────────────────────────────────────────────────────────────
     override fun getDivisionsBySpace(spaceId: Long): Flow<List<DivisionEntity>> =
         divisionDao.getDivisionsBySpace(spaceId)
 
@@ -227,7 +254,6 @@ class SpaceRepositoryImpl @Inject constructor(
     override suspend fun deleteDivision(division: DivisionEntity) =
         divisionDao.delete(division)
 
-    // ─── Proker ───────────────────────────────────────────────────────────────
     override fun getProkersBySpace(spaceId: Long): Flow<List<ProkerEntity>> =
         prokerDao.getProkersBySpace(spaceId)
 
@@ -240,7 +266,6 @@ class SpaceRepositoryImpl @Inject constructor(
     override suspend fun deleteProker(proker: ProkerEntity) =
         prokerDao.delete(proker)
 
-    // ─── Event ────────────────────────────────────────────────────────────────
     override fun getEventsBySpace(spaceId: Long): Flow<List<EventEntity>> =
         eventDao.getEventsBySpace(spaceId)
 

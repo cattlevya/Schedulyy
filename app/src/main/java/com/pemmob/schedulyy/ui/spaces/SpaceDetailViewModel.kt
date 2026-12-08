@@ -94,24 +94,17 @@ class SpaceDetailViewModel @Inject constructor(
     private val reminderScheduler: ReminderScheduler,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
-
     private val spaceId: Long = checkNotNull(savedStateHandle["spaceId"])
-
     private val _uiState = MutableStateFlow(SpaceDetailUiState(isLoading = true))
     val uiState: StateFlow<SpaceDetailUiState> = _uiState.asStateFlow()
-
     private val _divisionSheetState = MutableStateFlow(AddDivisionState())
     val divisionSheetState: StateFlow<AddDivisionState> = _divisionSheetState.asStateFlow()
-
     private val _prokerSheetState = MutableStateFlow(AddProkerState())
     val prokerSheetState: StateFlow<AddProkerState> = _prokerSheetState.asStateFlow()
-
     private val _eventSheetState = MutableStateFlow(AddEventState())
     val eventSheetState: StateFlow<AddEventState> = _eventSheetState.asStateFlow()
-
     private val _taskSheetState = MutableStateFlow(AddSpaceTaskState())
     val taskSheetState: StateFlow<AddSpaceTaskState> = _taskSheetState.asStateFlow()
-
     init {
         loadSpaceDetails()
     }
@@ -146,8 +139,6 @@ class SpaceDetailViewModel @Inject constructor(
     fun filterDivision(divisionId: Long?) = _uiState.update { it.copy(selectedDivisionFilter = divisionId) }
     fun filterProkerStatus(status: ProkerStatus?) = _uiState.update { it.copy(selectedProkerStatusFilter = status) }
 
-    // ─── Divisi Sheet ─────────────────────────────────────────────────────────
-
     fun openAddDivision() {
         _divisionSheetState.value = AddDivisionState(isVisible = true)
     }
@@ -175,8 +166,6 @@ class SpaceDetailViewModel @Inject constructor(
             _divisionSheetState.value = AddDivisionState(isVisible = false)
         }
     }
-
-    // ─── Proker Sheet ─────────────────────────────────────────────────────────
 
     fun openAddProker(divisionId: Long? = null) {
         _prokerSheetState.value = AddProkerState(
@@ -226,6 +215,10 @@ class SpaceDetailViewModel @Inject constructor(
             _prokerSheetState.update { it.copy(errorMessage = "Nama proker tidak boleh kosong") }
             return
         }
+        if (state.endDate.isBefore(state.startDate)) {
+            _prokerSheetState.update { it.copy(errorMessage = "Tanggal selesai harus setelah tanggal mulai") }
+            return
+        }
 
         viewModelScope.launch {
             val entity = ProkerEntity(
@@ -246,8 +239,6 @@ class SpaceDetailViewModel @Inject constructor(
             _prokerSheetState.value = AddProkerState(isVisible = false)
         }
     }
-
-    // ─── Event (Kegiatan) Sheet ───────────────────────────────────────────────
 
     fun openAddEvent(prokerId: Long? = null) {
         _eventSheetState.value = AddEventState(
@@ -275,6 +266,10 @@ class SpaceDetailViewModel @Inject constructor(
             _eventSheetState.update { it.copy(errorMessage = "Judul kegiatan wajib diisi") }
             return
         }
+        if (!state.end.isAfter(state.start)) {
+            _eventSheetState.update { it.copy(errorMessage = "Waktu selesai harus setelah waktu mulai") }
+            return
+        }
 
         viewModelScope.launch {
             val entity = EventEntity(
@@ -293,8 +288,6 @@ class SpaceDetailViewModel @Inject constructor(
             _eventSheetState.value = AddEventState(isVisible = false)
         }
     }
-
-    // ─── Task Sheet in Space ──────────────────────────────────────────────────
 
     fun openAddTask(prokerId: Long? = null) {
         _taskSheetState.value = AddSpaceTaskState(

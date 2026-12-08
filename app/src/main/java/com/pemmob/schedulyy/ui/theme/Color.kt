@@ -2,52 +2,69 @@ package com.pemmob.schedulyy.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Base UI Colors (§7.3 PROJECT_BRIEF & docs/DESIGN.md)
-val BgGroupedLight = Color(0xFFF2F2F7)
-val BgGroupedDark = Color(0xFF000000)
+val PaperCream = Color(0xFFFDFBF0)
+val SurfaceWarm = Color(0xFFFFFFFF)
+val PaperMuted = Color(0xFFF3EEDB)
+val BorderWarm = Color(0xFFCFC7B2)
 
-val SurfaceLight = Color(0xFFFFFFFF)
-val SurfaceDark = Color(0xFF1C1C1E)
+val SlateBlue = Color(0xFF587A96)
+val SlateBlueDeep = Color(0xFF466885)
+val SkyPowder = Color(0xFF9CC8EC)
+val SkyWash = Color(0xFFE8F2FA)
+val SkyBorder = Color(0xFFBDD4E7)
 
-val SurfaceRaisedLight = Color(0xFFFFFFFF)
-val SurfaceRaisedDark = Color(0xFF2C2C2E)
+val ButterWarm = Color(0xFFF5E199)
+val InkCharcoal = Color(0xFF16191D)
+val InkSecondary = Color(0xFF585E66)
 
-val InkLight = Color(0xFF1C1C1E)
-val InkDark = Color(0xFFF2F2F7)
+val AlertRed = Color(0xFFB83838)
+val AlertRoseBg = Color(0xFFFCECEB)
+val AlertRoseCard = Color(0xFFFDF5F4)
+val AlertRoseBorder = Color(0xFFE3A6A6)
 
-val TextSecondaryLight = Color(0xFF6C6C70)
-val TextSecondaryDark = Color(0xFFA1A1A6)
+val BgGroupedLight = PaperCream
+val BgGroupedDark = Color(0xFF121518)
 
-val TintCobaltLight = Color(0xFF3D5AFE)
-val TintCobaltDark = Color(0xFF7C93FF)
+val SurfaceLight = SurfaceWarm
+val SurfaceDark = Color(0xFF1C2025)
 
-val BtnPeriwinkleLight = Color(0xFFA9BCFF)
-val BtnPeriwinkleDark = Color(0xFF3C4E8A)
+val SurfaceRaisedLight = PaperMuted
+val SurfaceRaisedDark = Color(0xFF262B31)
 
-val DangerLight = Color(0xFFE0243B)
-val DangerDark = Color(0xFFFF6B7A)
+val InkLight = InkCharcoal
+val InkDark = PaperCream
 
-// Pastels (§7.3)
-val PastelPinkLight = Color(0xFFFFCCE1)
-val PastelPinkDark = Color(0xFF5A2C3E)
+val TextSecondaryLight = InkSecondary
+val TextSecondaryDark = Color(0xFFB6BCC4)
 
-val PastelButterLight = Color(0xFFFFECA3)
-val PastelButterDark = Color(0xFF5C4E1A)
+val TintCobaltLight = SlateBlueDeep
+val TintCobaltDark = SkyPowder
 
-val PastelMintLight = Color(0xFFB8F2D9)
-val PastelMintDark = Color(0xFF1F523D)
+val BtnPeriwinkleLight = SkyWash
+val BtnPeriwinkleDark = Color(0xFF2D4357)
 
-val PastelSkyLight = Color(0xFFD5E8FA)
-val PastelSkyDark = Color(0xFF1F3E5E)
+val DangerLight = AlertRed
+val DangerDark = Color(0xFFFF7A7A)
 
-val PastelLilacLight = Color(0xFFDFCEFF)
-val PastelLilacDark = Color(0xFF433261)
+val PastelPinkLight = AlertRoseBg
+val PastelPinkDark = Color(0xFF542828)
 
-val PastelLimeLight = Color(0xFFE0F98A)
-val PastelLimeDark = Color(0xFF44541C)
+val PastelButterLight = ButterWarm
+val PastelButterDark = Color(0xFF594D22)
 
-// iPod Widget Colors
-val IpodBevelLight = Color(0xFFE6E6EA)
-val IpodBevelDark = Color(0xFF252528)
-val IpodWheelLight = Color(0xFFFFFFFF)
-val IpodWheelDark = Color(0xFF2E2E32)
+val PastelMintLight = Color(0xFFCFE8D5)
+val PastelMintDark = Color(0xFF224531)
+
+val PastelSkyLight = SkyWash
+val PastelSkyDark = Color(0xFF1F384E)
+
+val PastelLilacLight = Color(0xFFE3E0F5)
+val PastelLilacDark = Color(0xFF363352)
+
+val PastelLimeLight = Color(0xFFEAF0B6)
+val PastelLimeDark = Color(0xFF444A21)
+
+val IpodBevelLight = PaperMuted
+val IpodBevelDark = Color(0xFF25282D)
+val IpodWheelLight = SurfaceWarm
+val IpodWheelDark = Color(0xFF2E3238)

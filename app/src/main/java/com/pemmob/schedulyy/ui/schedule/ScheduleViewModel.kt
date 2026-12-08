@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.pemmob.schedulyy.data.local.dao.CourseWithSessions
 import com.pemmob.schedulyy.data.local.entity.ClassSessionEntity
 import com.pemmob.schedulyy.data.local.entity.CourseEntity
+import com.pemmob.schedulyy.data.local.entity.EventEntity
 import com.pemmob.schedulyy.data.local.entity.SemesterEntity
+import com.pemmob.schedulyy.data.local.entity.SpaceEntity
 import com.pemmob.schedulyy.domain.model.ClassSessionUiModel
 import com.pemmob.schedulyy.domain.model.ScheduleViewMode
 import com.pemmob.schedulyy.domain.model.SpaceType
@@ -20,8 +22,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.pemmob.schedulyy.data.local.entity.EventEntity
-import com.pemmob.schedulyy.data.local.entity.SpaceEntity
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -32,7 +32,7 @@ import com.pemmob.schedulyy.data.notification.ReminderScheduler
 
 data class EditableSession(
     val id: Long = 0,
-    val dayOfWeek: Int = 1,
+    val dayOfWeek: Int = 1, // 1 = Senin, ... 7 = Minggu
     val startTime: LocalTime = LocalTime.of(8, 0),
     val endTime: LocalTime = LocalTime.of(9, 40),
     val room: String = ""
@@ -48,6 +48,7 @@ data class AddEditCourseState(
     val sks: Int = 3,
     val colorKey: String = "sky",
     val sessions: List<EditableSession> = listOf(EditableSession()),
+    val isSaving: Boolean = false,
     val errorMessage: String? = null
 )
 
@@ -78,18 +79,23 @@ class ScheduleViewModel @Inject constructor(
     private val reminderScheduler: ReminderScheduler
 ) : ViewModel() {
 
+    // Backing property untuk UI State jadwal
     private val _uiState = MutableStateFlow(ScheduleUiState(isLoading = true))
     val uiState: StateFlow<ScheduleUiState> = _uiState.asStateFlow()
 
+    // State form tambah/edit matkul
     private val _courseSheetState = MutableStateFlow(AddEditCourseState())
     val courseSheetState: StateFlow<AddEditCourseState> = _courseSheetState.asStateFlow()
 
+    // State form tambah/edit semester
     private val _semesterSheetState = MutableStateFlow(AddEditSemesterState())
     val semesterSheetState: StateFlow<AddEditSemesterState> = _semesterSheetState.asStateFlow()
 
+    // Filter tanggal & mode tampilan yang dipilih pengguna
     private val _selectedDate = MutableStateFlow(LocalDate.now())
     private val _viewMode = MutableStateFlow(ScheduleViewMode.DAY)
 
+    // Data class internal penampung data mentah gabungan
     private data class ScheduleRawData(
         val courses: List<CourseWithSessions>,
         val semester: SemesterEntity?,
@@ -97,6 +103,16 @@ class ScheduleViewModel @Inject constructor(
         val spaces: List<SpaceEntity>
     )
 
+    /**
+     * Blok init:
+     * - Dijalankan saat ViewModel pertama kali dibuat.
+     * - Menggabungkan (combine) stream data dari 4 sumber:
+     *   1. Database matkul & sesi jadwal
+     *   2. Semester aktif
+     *   3. Agenda rapat/acara organisasi
+     *   4. Daftar space aktif
+     * - Menjalankan algoritma deteksi bentrok (ScheduleConflictUtil.calculateConflicts).
+     */
     init {
         viewModelScope.launch {
             val scheduleDataFlow = combine(
@@ -117,25 +133,32 @@ class ScheduleViewModel @Inject constructor(
                 val semester = rawData.semester
                 val events = rawData.events
                 val spaces = rawData.spaces
+                // Memetakan mata kuliah ke model UI
                 val allCourseSessions = mapCoursesToUiSessions(courses)
+                // Memetakan acara organisasi (rapat/proker) ke dalam linimasa jadwal kuliah
                 val allEventSessions = mapEventsToUiSessions(events, spaces, selectedDate)
+                // Algoritma pendeteksi konflik/bentrokan jam kuliah & acara
                 val allMappedSessions = ScheduleConflictUtil.calculateConflicts(allCourseSessions + allEventSessions)
 
+                // Filter sesi untuk tampilan Day (Harian)
                 val dayOfWeek = selectedDate.dayOfWeek.value
                 val daySessions = allMappedSessions.filter { it.dayOfWeek == dayOfWeek }
 
+                // Kelompokkan sesi per hari (1 sampai 7) untuk tampilan Week Grid (Mingguan)
                 val weekSessions = (1..7).associateWith { dow ->
                     allMappedSessions.filter { it.dayOfWeek == dow }
                 }
 
-                // Sesi berikutnya hari ini (jika ada)
-                val todayDow = LocalDate.now().dayOfWeek.value
+                // Menghitung jadwal kuliah berikutnya hari ini tanpa terpengaruh minggu yang sedang dilihat
+                val today = LocalDate.now()
+                val todayEvents = mapEventsToUiSessions(events, spaces, today)
+                val todayMappedSessions = ScheduleConflictUtil.calculateConflicts(allCourseSessions + todayEvents)
                 val nowTime = LocalTime.now()
-                val todayList = allMappedSessions.filter { it.dayOfWeek == todayDow }
-                val nextToday = todayList
-                    .filter { it.endTime.isAfter(nowTime) }
+                val nextToday = todayMappedSessions
+                    .filter { it.dayOfWeek == today.dayOfWeek.value && it.endTime.isAfter(nowTime) }
                     .minByOrNull { it.startTime }
 
+                // Memperbarui UI State
                 ScheduleUiState(
                     viewMode = viewMode,
                     selectedDate = selectedDate,
@@ -152,6 +175,10 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Helper mapCoursesToUiSessions:
+     * - Meratakan (flatten) relasi 1 Course banyak Session menjadi list ClassSessionUiModel.
+     */
     private fun mapCoursesToUiSessions(courses: List<CourseWithSessions>): List<ClassSessionUiModel> {
         val rawList = mutableListOf<ClassSessionUiModel>()
         for (c in courses) {
@@ -177,6 +204,11 @@ class ScheduleViewModel @Inject constructor(
         return rawList
     }
 
+    /**
+     * Helper mapEventsToUiSessions:
+     * - Memasukkan agenda rapat/kepanitiaan organisasi ke dalam kalender kuliah
+     *   sehingga mahasiswa bisa melihat jika ada rapat yang bentrok dengan jam kuliah.
+     */
     private fun mapEventsToUiSessions(
         events: List<EventEntity>,
         spaces: List<SpaceEntity>,
@@ -195,8 +227,15 @@ class ScheduleViewModel @Inject constructor(
             val isInSelectedWeek = event.repeatWeekly || (!eventDate.isBefore(mondayOfSelectedWeek) && !eventDate.isAfter(sundayOfSelectedWeek))
             if (!isInSelectedWeek) return@mapNotNull null
 
+            val startLocal = startZdt.toLocalTime()
+            val endLocal = when {
+                endZdt.toLocalDate().isAfter(startZdt.toLocalDate()) -> LocalTime.of(23, 59)
+                !endZdt.toLocalTime().isAfter(startLocal) -> startLocal.plusHours(1)
+                else -> endZdt.toLocalTime()
+            }
+
             ClassSessionUiModel(
-                sessionId = -event.id,
+                sessionId = -event.id, // ID negatif untuk membedakan event dengan jadwal kuliah biasa
                 courseId = event.spaceId,
                 courseName = event.title,
                 courseCode = event.type.name,
@@ -206,22 +245,23 @@ class ScheduleViewModel @Inject constructor(
                 colorKey = space?.colorKey ?: "mint",
                 iconKey = "event",
                 dayOfWeek = startZdt.dayOfWeek.value,
-                startTime = startZdt.toLocalTime(),
-                endTime = endZdt.toLocalTime()
+                startTime = startLocal,
+                endTime = endLocal
             )
         }
     }
 
+    /** Mengubah mode tampilan jadwal (DAY vs WEEK) */
     fun setViewMode(mode: ScheduleViewMode) {
         _viewMode.value = mode
     }
 
+    /** Mengubah tanggal yang dipilih pada kalender */
     fun setSelectedDate(date: LocalDate) {
         _selectedDate.value = date
     }
 
-    // ─── Course Form Actions ──────────────────────────────────────────────────
-
+    /** Membuka sheet dialog tambah mata kuliah baru */
     fun openAddCourse() {
         val defaultDay = _selectedDate.value.dayOfWeek.value
         _courseSheetState.value = AddEditCourseState(
@@ -236,6 +276,7 @@ class ScheduleViewModel @Inject constructor(
         )
     }
 
+    /** Membuka sheet dialog untuk mengedit data mata kuliah yang sudah ada */
     fun openEditCourse(courseId: Long) {
         viewModelScope.launch {
             val c = scheduleRepository.getCourseWithSessions(courseId) ?: return@launch
@@ -262,10 +303,12 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
+    /** Menutup sheet form matkul */
     fun dismissCourseSheet() {
         _courseSheetState.update { it.copy(isVisible = false) }
     }
 
+    // Update field form mata kuliah
     fun updateCourseName(name: String) = _courseSheetState.update { it.copy(name = name, errorMessage = null) }
     fun updateCourseCode(code: String) = _courseSheetState.update { it.copy(code = code) }
     fun updateCourseLecturer(lecturer: String) = _courseSheetState.update { it.copy(lecturer = lecturer) }
@@ -273,6 +316,7 @@ class ScheduleViewModel @Inject constructor(
     fun updateCourseSks(sks: Int) = _courseSheetState.update { it.copy(sks = sks) }
     fun updateCourseColor(colorKey: String) = _courseSheetState.update { it.copy(colorKey = colorKey) }
 
+    /** Menambah baris sesi jadwal tambahan (misal untuk matkul yang ada kelas Teori dan Praktikum di hari berbeda) */
     fun addSessionRow() {
         _courseSheetState.update { state ->
             val lastSession = state.sessions.lastOrNull()
@@ -287,6 +331,7 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
+    /** Menghapus baris sesi */
     fun removeSessionRow(index: Int) {
         _courseSheetState.update { state ->
             if (state.sessions.size > 1) {
@@ -295,6 +340,7 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
+    /** Memperbarui data satu baris sesi jadwal */
     fun updateSessionRow(
         index: Int,
         dayOfWeek: Int = -1,
@@ -319,12 +365,14 @@ class ScheduleViewModel @Inject constructor(
 
     fun saveCourse() {
         val state = _courseSheetState.value
+        if (state.isSaving) return
         val nameTrimmed = state.name.trim()
         if (nameTrimmed.isEmpty()) {
             _courseSheetState.update { it.copy(errorMessage = "Nama matkul wajib diisi") }
             return
         }
 
+        // Validasi logika waktu
         for (s in state.sessions) {
             if (!s.endTime.isAfter(s.startTime)) {
                 _courseSheetState.update { it.copy(errorMessage = "Jam selesai harus setelah jam mulai") }
@@ -332,50 +380,56 @@ class ScheduleViewModel @Inject constructor(
             }
         }
 
+        _courseSheetState.update { it.copy(isSaving = true, errorMessage = null) }
         viewModelScope.launch {
-            // Ambil Space jenis Kuliah atau fallback ke space pertama
-            val activeSpaces = spaceRepository.getAllActiveSpaces().firstOrNull().orEmpty()
-            val kuliahSpace = activeSpaces.firstOrNull { it.type == SpaceType.KULIAH }
-                ?: activeSpaces.firstOrNull()
+            try {
+                // Ambil Space jenis Kuliah atau fallback ke space pertama
+                val activeSpaces = spaceRepository.getAllActiveSpaces().firstOrNull().orEmpty()
+                val kuliahSpace = activeSpaces.firstOrNull { it.type == SpaceType.KULIAH }
+                    ?: activeSpaces.firstOrNull()
 
-            val spaceId = kuliahSpace?.id ?: 2L
-            val semesterId = _uiState.value.activeSemester?.id
+                val spaceId = kuliahSpace?.id ?: 2L
+                val semesterId = _uiState.value.activeSemester?.id
 
-            val courseEntity = CourseEntity(
-                id = state.courseId ?: 0L,
-                spaceId = spaceId,
-                semesterId = semesterId,
-                name = nameTrimmed,
-                code = state.code.trim().takeIf { it.isNotEmpty() },
-                lecturer = state.lecturer.trim().takeIf { it.isNotEmpty() },
-                room = state.defaultRoom.trim().takeIf { it.isNotEmpty() },
-                sks = state.sks,
-                colorKey = state.colorKey,
-                iconKey = "school"
-            )
-
-            val sessionEntities = state.sessions.map { s ->
-                ClassSessionEntity(
-                    id = s.id,
-                    courseId = courseEntity.id,
-                    dayOfWeek = s.dayOfWeek,
-                    startTime = s.startTime,
-                    endTime = s.endTime,
-                    room = s.room.trim().takeIf { it.isNotEmpty() } ?: courseEntity.room
+                val courseEntity = CourseEntity(
+                    id = state.courseId ?: 0L,
+                    spaceId = spaceId,
+                    semesterId = semesterId,
+                    name = nameTrimmed,
+                    code = state.code.trim().takeIf { it.isNotEmpty() },
+                    lecturer = state.lecturer.trim().takeIf { it.isNotEmpty() },
+                    room = state.defaultRoom.trim().takeIf { it.isNotEmpty() },
+                    sks = state.sks,
+                    colorKey = state.colorKey,
+                    iconKey = "school"
                 )
-            }
 
-            if (state.courseId == null || state.courseId == 0L) {
-                scheduleRepository.insertCourse(courseEntity, sessionEntities)
-            } else {
-                scheduleRepository.updateCourse(courseEntity, sessionEntities)
-            }
+                val sessionEntities = state.sessions.map { s ->
+                    ClassSessionEntity(
+                        id = s.id,
+                        courseId = courseEntity.id,
+                        dayOfWeek = s.dayOfWeek,
+                        startTime = s.startTime,
+                        endTime = s.endTime,
+                        room = s.room.trim().takeIf { it.isNotEmpty() } ?: courseEntity.room
+                    )
+                }
 
-            reminderScheduler.scheduleAll()
-            _courseSheetState.value = AddEditCourseState(isVisible = false)
+                if (state.courseId == null || state.courseId == 0L) {
+                    scheduleRepository.insertCourse(courseEntity, sessionEntities)
+                } else {
+                    scheduleRepository.updateCourse(courseEntity, sessionEntities)
+                }
+
+                reminderScheduler.scheduleAll()
+                _courseSheetState.value = AddEditCourseState(isVisible = false)
+            } finally {
+                _courseSheetState.update { it.copy(isSaving = false) }
+            }
         }
     }
 
+    /** Menghapus mata kuliah beserta seluruh sesinya */
     fun deleteCourse(courseId: Long) {
         viewModelScope.launch {
             scheduleRepository.deleteCourseById(courseId)
@@ -384,8 +438,7 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
-    // ─── Semester Sheet Actions ───────────────────────────────────────────────
-
+    /** Membuka sheet dialog konfigurasi Semester */
     fun openSemesterSheet() {
         val current = _uiState.value.activeSemester
         _semesterSheetState.value = AddEditSemesterState(
@@ -398,6 +451,7 @@ class ScheduleViewModel @Inject constructor(
         )
     }
 
+    /** Menutup sheet semester */
     fun dismissSemesterSheet() {
         _semesterSheetState.update { it.copy(isVisible = false) }
     }
@@ -407,6 +461,7 @@ class ScheduleViewModel @Inject constructor(
         _semesterSheetState.update { it.copy(startDate = start, endDate = end) }
     fun updateSemesterActive(active: Boolean) = _semesterSheetState.update { it.copy(isActive = active) }
 
+    /** Menyimpan data Semester ke database */
     fun saveSemester() {
         val state = _semesterSheetState.value
         val nameTrimmed = state.name.trim().ifEmpty { "Semester Baru" }
@@ -424,3 +479,4 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 }
+

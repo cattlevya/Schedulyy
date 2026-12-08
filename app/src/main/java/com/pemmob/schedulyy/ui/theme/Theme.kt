@@ -28,7 +28,17 @@ data class ExtendedColors(
     val pastelLilac: Color,
     val pastelLime: Color,
     val ipodBevel: Color,
-    val ipodWheel: Color
+    val ipodWheel: Color,
+    val slateBlue: Color = SlateBlue,
+    val slateBlueDeep: Color = SlateBlueDeep,
+    val skyPowder: Color = SkyPowder,
+    val skyWash: Color = SkyWash,
+    val skyBorder: Color = SkyBorder,
+    val paperMuted: Color = PaperMuted,
+    val borderWarm: Color = BorderWarm,
+    val alertRoseBg: Color = AlertRoseBg,
+    val alertRoseCard: Color = AlertRoseCard,
+    val alertRoseBorder: Color = AlertRoseBorder
 )
 
 val LocalExtendedColors = staticCompositionLocalOf {
@@ -50,41 +60,41 @@ val LocalExtendedColors = staticCompositionLocalOf {
 }
 
 private val LightColorScheme = lightColorScheme(
-    primary = TintCobaltLight,
+    primary = SlateBlueDeep,
     onPrimary = Color.White,
-    primaryContainer = BtnPeriwinkleLight,
-    onPrimaryContainer = InkLight,
-    secondary = InkLight,
+    primaryContainer = SkyWash,
+    onPrimaryContainer = InkCharcoal,
+    secondary = SlateBlue,
     onSecondary = Color.White,
-    background = BgGroupedLight,
-    onBackground = InkLight,
-    surface = SurfaceLight,
-    onSurface = InkLight,
-    surfaceVariant = SurfaceRaisedLight,
-    onSurfaceVariant = TextSecondaryLight,
-    outline = InkLight,
-    outlineVariant = Color(0xFFD1D1D6),
-    error = DangerLight,
+    background = PaperCream,
+    onBackground = InkCharcoal,
+    surface = SurfaceWarm,
+    onSurface = InkCharcoal,
+    surfaceVariant = PaperMuted,
+    onSurfaceVariant = InkSecondary,
+    outline = SlateBlueDeep,
+    outlineVariant = BorderWarm,
+    error = AlertRed,
     onError = Color.White
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = TintCobaltDark,
-    onPrimary = InkDark,
+    primary = SkyPowder,
+    onPrimary = InkCharcoal,
     primaryContainer = BtnPeriwinkleDark,
     onPrimaryContainer = InkDark,
     secondary = InkDark,
-    onSecondary = Color.Black,
+    onSecondary = InkCharcoal,
     background = BgGroupedDark,
     onBackground = InkDark,
     surface = SurfaceDark,
     onSurface = InkDark,
     surfaceVariant = SurfaceRaisedDark,
     onSurfaceVariant = TextSecondaryDark,
-    outline = InkDark,
-    outlineVariant = Color(0xFF38383A),
+    outline = BorderWarm,
+    outlineVariant = Color(0xFF383C42),
     error = DangerDark,
-    onError = Color.Black
+    onError = InkCharcoal
 )
 
 @Composable
@@ -107,7 +117,17 @@ fun SchedulyyTheme(
             pastelLilac = PastelLilacDark,
             pastelLime = PastelLimeDark,
             ipodBevel = IpodBevelDark,
-            ipodWheel = IpodWheelDark
+            ipodWheel = IpodWheelDark,
+            slateBlue = SkyPowder,
+            slateBlueDeep = SkyPowder,
+            skyPowder = BtnPeriwinkleDark,
+            skyWash = Color(0xFF1F3142),
+            skyBorder = Color(0xFF395670),
+            paperMuted = SurfaceRaisedDark,
+            borderWarm = Color(0xFF3E4248),
+            alertRoseBg = PastelPinkDark,
+            alertRoseCard = Color(0xFF2D1C1C),
+            alertRoseBorder = Color(0xFF6B3636)
         )
     } else {
         ExtendedColors(

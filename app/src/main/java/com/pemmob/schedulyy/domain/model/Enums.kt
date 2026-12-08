@@ -36,7 +36,8 @@ enum class TaskStatus {
 
 enum class TaskSource {
     MANUAL,
-    AI_SCAN
+    AI_SCAN,
+    CAMPUS_SYNC
 }
 
 enum class ReminderTargetType {

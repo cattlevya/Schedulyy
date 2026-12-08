@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.webkit.CookieManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -17,9 +18,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,7 +40,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -48,10 +53,6 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import java.time.LocalDate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -72,6 +73,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,25 +89,40 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.pemmob.schedulyy.R
+import com.pemmob.schedulyy.ui.components.CalendarBuddyMascot
+import com.pemmob.schedulyy.ui.components.CalendarBuddyMood
 import com.pemmob.schedulyy.ui.components.NeoButton
+import com.pemmob.schedulyy.ui.components.WavyDivider
 import com.pemmob.schedulyy.ui.settings.components.PrivacyNoticeCard
 import com.pemmob.schedulyy.ui.settings.components.SettingsDivider
 import com.pemmob.schedulyy.ui.settings.components.SettingsInsetGroup
 import com.pemmob.schedulyy.ui.settings.components.SettingsRow
 import com.pemmob.schedulyy.ui.settings.components.SettingsSectionHeader
-import com.pemmob.schedulyy.ui.theme.InstrumentSerif
+import com.pemmob.schedulyy.ui.theme.PaperCream
 import com.pemmob.schedulyy.ui.theme.SchedulyyTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToCampusSync: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
+    /**
+     * [Launcher: Izin Notifikasi]
+     * Menangani permintaan izin runtime POST_NOTIFICATIONS pada Android 13 (API 33) ke atas.
+     */
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
@@ -113,7 +130,7 @@ fun SettingsScreen(
     }
 
     val inkColor = SchedulyyTheme.extendedColors.ink
-    val bgGrouped = Color(0xFFF2F2F7)
+    val bgGrouped = PaperCream
 
     var isEditingKey by remember { mutableStateOf(false) }
 
@@ -127,6 +144,7 @@ fun SettingsScreen(
     var editSemester by remember { mutableStateOf("") }
     var editCardColor by remember { mutableStateOf("pastelButter") }
 
+    // Mengisi form dialog dengan data profil saat ini ketika dialog dibuka
     LaunchedEffect(showEditProfileDialog) {
         if (showEditProfileDialog) {
             editName = uiState.userSettings.studentName
@@ -138,7 +156,11 @@ fun SettingsScreen(
         }
     }
 
-    // Export Document Launcher
+    /**
+     * [Launcher: Export Data JSON]
+     * Menggunakan kontrak resmi SAF CreateDocument("application/json")
+     * Menghasilkan file JSON cadangan tanpa perlu izin akses storage luas.
+     */
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
@@ -157,7 +179,10 @@ fun SettingsScreen(
         }
     }
 
-    // Import Document Launcher
+    /**
+     * [Launcher: Import Data JSON]
+     * Menggunakan kontrak resmi SAF OpenDocument() untuk memilih dan memulihkan data backup.
+     */
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -345,78 +370,101 @@ fun SettingsScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = bgGrouped
+        containerColor = bgGrouped,
+        contentWindowInsets = WindowInsets(0)
     ) { innerPadding ->
-        LazyColumn(
+        val ext = SchedulyyTheme.extendedColors
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                .padding(innerPadding)
+                .imePadding()
         ) {
-            // Header Top Bar dengan gaya iOS Large Title
-            item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .border(1.dp, ext.borderWarm, CircleShape)
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Kembali",
-                            tint = inkColor
+                            tint = inkColor,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = stringResource(R.string.settings_title),
-                        fontFamily = InstrumentSerif,
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         color = inkColor
                     )
                 }
+                CalendarBuddyMascot(
+                    mood = CalendarBuddyMood.SANTAI,
+                    size = 40.dp,
+                    capColor = ext.skyPowder
+                )
             }
+
+            WavyDivider(color = ext.borderWarm)
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+        ) {
 
             // Seksi 0: KARTU MAHASISWA
             item {
                 SettingsSectionHeader(title = "KARTU MAHASISWA")
 
-                val cardBg = when (uiState.userSettings.cardColorKey) {
-                    "pastelPink" -> SchedulyyTheme.extendedColors.pastelPink
-                    "pastelMint" -> SchedulyyTheme.extendedColors.pastelMint
-                    "pastelSky" -> SchedulyyTheme.extendedColors.pastelSky
-                    else -> SchedulyyTheme.extendedColors.pastelButter
-                }
+                val initials = uiState.userSettings.studentName
+                    .split(" ")
+                    .filter { it.isNotBlank() }
+                    .take(2)
+                    .joinToString("") { it.take(1).uppercase() }
+                    .ifBlank { "MH" }
 
                 SettingsInsetGroup {
                     SettingsRow(
                         title = uiState.userSettings.studentName,
-                        subtitle = "${uiState.userSettings.nim} • ${uiState.userSettings.major}",
+                        subtitle = "${uiState.userSettings.nim} · ${uiState.userSettings.major}",
                         leadingIcon = {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(cardBg)
-                                    .border(1.dp, inkColor, CircleShape),
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(ext.skyWash)
+                                    .border(1.dp, ext.skyBorder, RoundedCornerShape(12.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Badge,
-                                    contentDescription = null,
-                                    tint = inkColor,
-                                    modifier = Modifier.size(20.dp)
+                                Text(
+                                    text = initials,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = inkColor
                                 )
                             }
                         },
                         trailing = {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Edit Kartu",
-                                tint = inkColor,
-                                modifier = Modifier.size(18.dp)
+                            Text(
+                                text = "Ubah",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ext.slateBlueDeep
                             )
                         },
                         onClick = { showEditProfileDialog = true }
@@ -425,10 +473,87 @@ fun SettingsScreen(
                     SettingsDivider()
 
                     SettingsRow(
-                        title = uiState.userSettings.university,
-                        subtitle = "Semester ${uiState.userSettings.semesterName}",
+                        title = "${uiState.userSettings.university} · Semester ${uiState.userSettings.semesterName}",
                         onClick = { showEditProfileDialog = true }
                     )
+                }
+            }
+
+            // Seksi 0.5: PORTAL KAMPUS (ELDIRU & TERAVERSA)
+            item {
+                val ext = SchedulyyTheme.extendedColors
+                val isConnected = uiState.userSettings.campusPortalConnected
+                val syncTimeText = if (uiState.userSettings.lastCampusSyncEpochMs > 0L) {
+                    val fmt = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale("id"))
+                    val formatted = Instant.ofEpochMilli(uiState.userSettings.lastCampusSyncEpochMs)
+                        .atZone(ZoneId.systemDefault())
+                        .format(fmt)
+                    "Sinkron terakhir: $formatted"
+                } else {
+                    "Tarik jadwal kuliah & deadline tugas dari eLDirU / Teraversa"
+                }
+
+                SettingsSectionHeader(title = "PORTAL KAMPUS (ELDIRU & TERAVERSA)")
+
+                SettingsInsetGroup {
+                    SettingsRow(
+                        title = if (isConnected) uiState.userSettings.campusPortalName.ifBlank { "Portal Kampus" } else "Sinkronkan eLDirU / Teraversa",
+                        subtitle = syncTimeText,
+                        leadingIcon = {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isConnected) ext.pastelMint else ext.skyWash)
+                                    .border(1.dp, ext.borderWarm, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CloudSync,
+                                    contentDescription = null,
+                                    tint = inkColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        },
+                        trailing = {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isConnected) ext.pastelMint else ext.skyWash)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = if (isConnected) "Terhubung" else "Hubungkan",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ext.slateBlueDeep
+                                )
+                            }
+                        },
+                        onClick = onNavigateToCampusSync
+                    )
+
+                    if (isConnected) {
+                        SettingsDivider()
+                        SettingsRow(
+                            title = "Putuskan Koneksi Portal",
+                            subtitle = "Hapus token terenkripsi dan sesi login portal dari perangkat",
+                            trailing = {
+                                Icon(
+                                    imageVector = Icons.Outlined.LinkOff,
+                                    contentDescription = null,
+                                    tint = ext.danger,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                CookieManager.getInstance().removeAllCookies(null)
+                                CookieManager.getInstance().flush()
+                                viewModel.disconnectCampusPortal()
+                            }
+                        )
+                    }
                 }
             }
 
@@ -470,8 +595,8 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(SchedulyyTheme.extendedColors.pastelMint)
-                                        .border(1.dp, inkColor, RoundedCornerShape(8.dp))
+                                        .background(ext.skyWash)
+                                        .border(1.dp, ext.skyBorder, RoundedCornerShape(8.dp))
                                         .padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
                                     Text(
@@ -489,13 +614,12 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(10.dp))
 
                         if (uiState.userSettings.hasApiKey && !isEditingKey) {
-                            // Tampilan key tersimpan (Masked: ••••••••abcd)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFFF9F9FB))
-                                    .border(1.dp, Color(0xFFD1D1D6), RoundedCornerShape(12.dp))
+                                    .background(PaperCream)
+                                    .border(1.dp, ext.borderWarm, RoundedCornerShape(12.dp))
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -514,7 +638,7 @@ fun SettingsScreen(
                                         text = "Ganti",
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = FontWeight.Bold,
-                                            color = SchedulyyTheme.extendedColors.tintCobalt
+                                            color = ext.slateBlueDeep
                                         ),
                                         modifier = Modifier
                                             .clickable { isEditingKey = true }
@@ -524,7 +648,7 @@ fun SettingsScreen(
                                         text = "Hapus",
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = FontWeight.Bold,
-                                            color = SchedulyyTheme.extendedColors.danger
+                                            color = ext.danger
                                         ),
                                         modifier = Modifier
                                             .clickable { viewModel.deleteApiKey() }
@@ -533,7 +657,6 @@ fun SettingsScreen(
                                 }
                             }
                         } else {
-                            // Input field API Key
                             OutlinedTextField(
                                 value = uiState.inputApiKey,
                                 onValueChange = { viewModel.onApiKeyInputChanged(it) },
@@ -542,7 +665,7 @@ fun SettingsScreen(
                                     Text(
                                         text = stringResource(R.string.settings_api_key_hint),
                                         fontSize = 13.sp,
-                                        color = SchedulyyTheme.extendedColors.textSecondary
+                                        color = ext.textSecondary
                                     )
                                 },
                                 visualTransformation = if (uiState.isApiKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -558,10 +681,10 @@ fun SettingsScreen(
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = inkColor,
-                                    unfocusedBorderColor = Color(0xFFD1D1D6),
+                                    focusedBorderColor = ext.slateBlueDeep,
+                                    unfocusedBorderColor = ext.borderWarm,
                                     focusedContainerColor = Color.White,
-                                    unfocusedContainerColor = Color(0xFFF9F9FB)
+                                    unfocusedContainerColor = PaperCream
                                 ),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(onDone = {
@@ -583,14 +706,14 @@ fun SettingsScreen(
                                         isEditingKey = false
                                     },
                                     modifier = Modifier.weight(1f),
-                                    backgroundColor = SchedulyyTheme.extendedColors.pastelButter
+                                    backgroundColor = ext.pastelButter
                                 )
                                 if (isEditingKey) {
                                     NeoButton(
                                         text = "Batal",
                                         onClick = { isEditingKey = false },
                                         modifier = Modifier.weight(1f),
-                                        backgroundColor = Color.White
+                                        backgroundColor = ext.paperMuted
                                     )
                                 }
                             }
@@ -598,7 +721,6 @@ fun SettingsScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // Tombol Tes Koneksi & Statusnya
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -608,7 +730,8 @@ fun SettingsScreen(
                                 text = stringResource(R.string.settings_test_connection),
                                 onClick = { viewModel.testConnection() },
                                 modifier = Modifier.fillMaxWidth(),
-                                backgroundColor = SchedulyyTheme.extendedColors.btnPeriwinkle
+                                backgroundColor = ext.skyWash,
+                                contentColor = inkColor
                             )
                         }
 
@@ -755,8 +878,8 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(20.dp))
-                                        .background(if (isSelected) SchedulyyTheme.extendedColors.pastelButter else Color(0xFFF2F2F7))
-                                        .border(1.5.dp, inkColor, RoundedCornerShape(20.dp))
+                                        .background(if (isSelected) ext.pastelButter else ext.paperMuted)
+                                        .border(1.dp, ext.borderWarm, RoundedCornerShape(20.dp))
                                         .clickable { viewModel.selectModel(model) }
                                         .padding(horizontal = 14.dp, vertical = 7.dp)
                                 ) {
@@ -775,8 +898,8 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(20.dp))
-                                        .background(if (uiState.isCustomModelMode) SchedulyyTheme.extendedColors.pastelMint else Color(0xFFF2F2F7))
-                                        .border(1.5.dp, inkColor, RoundedCornerShape(20.dp))
+                                        .background(if (uiState.isCustomModelMode) ext.pastelMint else ext.paperMuted)
+                                        .border(1.dp, ext.borderWarm, RoundedCornerShape(20.dp))
                                         .clickable { viewModel.enableCustomModelMode() }
                                         .padding(horizontal = 14.dp, vertical = 7.dp)
                                 ) {
@@ -812,10 +935,10 @@ fun SettingsScreen(
                                     singleLine = true,
                                     shape = RoundedCornerShape(12.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = inkColor,
-                                        unfocusedBorderColor = Color(0xFFD1D1D6),
+                                        focusedBorderColor = ext.slateBlueDeep,
+                                        unfocusedBorderColor = ext.borderWarm,
                                         focusedContainerColor = Color.White,
-                                        unfocusedContainerColor = Color(0xFFF9F9FB)
+                                        unfocusedContainerColor = Color.White
                                     )
                                 )
                                 NeoButton(
@@ -866,9 +989,9 @@ fun SettingsScreen(
                                 },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
-                                    checkedTrackColor = SchedulyyTheme.extendedColors.tintCobalt,
+                                    checkedTrackColor = ext.slateBlueDeep,
                                     uncheckedThumbColor = Color.White,
-                                    uncheckedTrackColor = Color(0xFFE5E5EA)
+                                    uncheckedTrackColor = ext.borderWarm
                                 )
                             )
                         }
@@ -904,8 +1027,8 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(20.dp))
-                                        .background(if (isSelected) SchedulyyTheme.extendedColors.pastelSky else Color(0xFFF2F2F7))
-                                        .border(1.5.dp, inkColor, RoundedCornerShape(20.dp))
+                                        .background(if (isSelected) ext.pastelSky else ext.paperMuted)
+                                        .border(1.dp, ext.borderWarm, RoundedCornerShape(20.dp))
                                         .clickable { viewModel.setDefaultReminderMinutes(minutes) }
                                         .padding(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
@@ -969,6 +1092,7 @@ fun SettingsScreen(
                     SettingsRow(
                         title = stringResource(R.string.settings_clear_data),
                         subtitle = "Bersihkan database dan pengaturan lokal",
+                        titleColor = ext.danger,
                         trailing = {
                             Icon(
                                 imageVector = Icons.Outlined.Delete,
@@ -1016,6 +1140,7 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(32.dp))
             }
+        }
         }
     }
 }

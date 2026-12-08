@@ -1,5 +1,6 @@
 package com.pemmob.schedulyy.di
 
+import com.pemmob.schedulyy.BuildConfig
 import com.pemmob.schedulyy.data.remote.gemini.GeminiRestClientImpl
 import com.pemmob.schedulyy.data.remote.gemini.RedactingLoggingInterceptor
 import com.pemmob.schedulyy.domain.remote.GeminiClient
@@ -31,7 +32,7 @@ object NetworkModule {
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
-            .addInterceptor(RedactingLoggingInterceptor())
+            .addInterceptor(RedactingLoggingInterceptor(isDebug = BuildConfig.DEBUG))
             .build()
     }
 

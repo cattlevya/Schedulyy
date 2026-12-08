@@ -8,23 +8,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,13 +37,15 @@ import androidx.compose.ui.unit.sp
 import com.pemmob.schedulyy.domain.model.ScanReviewData
 import com.pemmob.schedulyy.domain.model.ScanScheduleCandidate
 import com.pemmob.schedulyy.domain.model.ScanTaskCandidate
+import com.pemmob.schedulyy.ui.components.CalendarBuddyMascot
+import com.pemmob.schedulyy.ui.components.CalendarBuddyMood
 import com.pemmob.schedulyy.ui.components.NeoButton
+import com.pemmob.schedulyy.ui.components.WavyDivider
 import com.pemmob.schedulyy.ui.scan.components.ScanScheduleReviewCard
 import com.pemmob.schedulyy.ui.scan.components.ScanTaskReviewCard
-import com.pemmob.schedulyy.ui.theme.InstrumentSerif
+import com.pemmob.schedulyy.ui.theme.PaperCream
 import com.pemmob.schedulyy.ui.theme.SchedulyyTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScanReviewScreen(
     reviewData: ScanReviewData,
@@ -57,25 +57,24 @@ fun ScanReviewScreen(
     onSave: () -> Unit,
     onCancel: () -> Unit
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
-    val bgGrouped = Color(0xFFF2F2F7)
-
+    val ext = SchedulyyTheme.extendedColors
     val selectedSchedulesCount = reviewData.schedules.count { it.isSelected }
     val selectedTasksCount = reviewData.tasks.count { it.isSelected }
     val totalSelected = selectedSchedulesCount + selectedTasksCount
 
     Scaffold(
-        containerColor = bgGrouped,
+        containerColor = PaperCream,
+        contentWindowInsets = WindowInsets(0),
         bottomBar = {
             Surface(
                 color = Color.White,
-                tonalElevation = 8.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD1D1D6)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ext.borderWarm),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .navigationBarsPadding()
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -83,188 +82,167 @@ fun ScanReviewScreen(
                     NeoButton(
                         text = "Batal",
                         onClick = onCancel,
-                        modifier = Modifier.weight(0.8f),
-                        backgroundColor = Color.White
+                        modifier = Modifier.weight(0.75f),
+                        backgroundColor = ext.paperMuted,
+                        contentColor = ext.ink
                     )
 
                     NeoButton(
-                        text = if (totalSelected > 0) "Simpan ($totalSelected)" else "Pilih Item",
+                        text = if (totalSelected > 0) "Simpan $totalSelected Item" else "Pilih Item",
                         onClick = onSave,
                         enabled = totalSelected > 0,
-                        modifier = Modifier.weight(1.2f),
-                        backgroundColor = SchedulyyTheme.extendedColors.btnPeriwinkle
+                        modifier = Modifier.weight(1.25f),
+                        backgroundColor = ext.ink,
+                        contentColor = PaperCream
                     )
                 }
             }
         }
     ) { innerPadding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(innerPadding)
         ) {
-            // Header
-            item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    IconButton(onClick = onCancel) {
+                    IconButton(
+                        onClick = onCancel,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .border(1.dp, ext.borderWarm, CircleShape)
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Batal",
-                            tint = inkColor
+                            tint = ext.ink,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     Column {
                         Text(
                             text = "Periksa Hasil Pindai",
-                            fontFamily = InstrumentSerif,
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = inkColor
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = ext.ink
                         )
                         Text(
-                            text = "Folder tujuan: $targetSpaceName • Edit jika ada data yang kurang pas",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                            color = SchedulyyTheme.extendedColors.textSecondary
+                            text = "Folder tujuan: $targetSpaceName",
+                            fontSize = 12.sp,
+                            color = ext.textSecondary
                         )
                     }
                 }
+                CalendarBuddyMascot(
+                    mood = CalendarBuddyMood.BANGGA,
+                    size = 40.dp,
+                    capColor = ext.skyPowder
+                )
             }
 
-            // Peringatan Gemini jika ada
-            if (reviewData.warnings.isNotEmpty()) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(SchedulyyTheme.extendedColors.pastelButter.copy(alpha = 0.5f))
-                            .border(1.dp, inkColor, RoundedCornerShape(14.dp))
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            WavyDivider(color = ext.borderWarm)
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (reviewData.warnings.isNotEmpty()) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(ext.pastelButter)
+                                .border(1.dp, ext.borderWarm, RoundedCornerShape(14.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = null,
-                                tint = inkColor,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "Catatan Ekstraksi AI",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = inkColor
-                            )
-                        }
-                        reviewData.warnings.forEach { warning ->
-                            Text(
-                                text = "• $warning",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                color = inkColor
-                            )
+                            reviewData.warnings.forEach { warning ->
+                                Text(
+                                    text = warning,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 17.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ext.ink
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            // Seksi Jadwal Kuliah
-            if (reviewData.schedules.isNotEmpty()) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 10.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CalendarMonth,
-                            contentDescription = null,
-                            tint = inkColor,
-                            modifier = Modifier.size(20.dp)
-                        )
+                if (reviewData.schedules.isNotEmpty()) {
+                    item {
                         Text(
                             text = "Jadwal Kelas (${reviewData.schedules.size})",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
-                            ),
-                            color = inkColor
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = ext.ink,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+
+                    items(reviewData.schedules, key = { it.id }) { scheduleCandidate ->
+                        ScanScheduleReviewCard(
+                            candidate = scheduleCandidate,
+                            onToggleSelect = { onToggleSchedule(scheduleCandidate.id) },
+                            onUpdate = onUpdateSchedule
                         )
                     }
                 }
 
-                items(reviewData.schedules, key = { it.id }) { scheduleCandidate ->
-                    ScanScheduleReviewCard(
-                        candidate = scheduleCandidate,
-                        onToggleSelect = { onToggleSchedule(scheduleCandidate.id) },
-                        onUpdate = onUpdateSchedule
-                    )
-                }
-            }
-
-            // Seksi Tugas & Deadline
-            if (reviewData.tasks.isNotEmpty()) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Checklist,
-                            contentDescription = null,
-                            tint = inkColor,
-                            modifier = Modifier.size(20.dp)
-                        )
+                if (reviewData.tasks.isNotEmpty()) {
+                    item {
                         Text(
                             text = "Tugas & Deadline (${reviewData.tasks.size})",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
-                            ),
-                            color = inkColor
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = ext.ink,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+
+                    items(reviewData.tasks, key = { it.id }) { taskCandidate ->
+                        ScanTaskReviewCard(
+                            candidate = taskCandidate,
+                            onToggleSelect = { onToggleTask(taskCandidate.id) },
+                            onUpdate = onUpdateTask
                         )
                     }
                 }
 
-                items(reviewData.tasks, key = { it.id }) { taskCandidate ->
-                    ScanTaskReviewCard(
-                        candidate = taskCandidate,
-                        onToggleSelect = { onToggleTask(taskCandidate.id) },
-                        onUpdate = onUpdateTask
-                    )
+                if (reviewData.schedules.isEmpty() && reviewData.tasks.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Tidak ditemukan jadwal atau tugas yang jelas pada screenshot ini.",
+                                fontSize = 14.sp,
+                                color = ext.textSecondary
+                            )
+                        }
+                    }
                 }
-            }
 
-            if (reviewData.schedules.isEmpty() && reviewData.tasks.isEmpty()) {
                 item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Tidak ditemukan jadwal atau tugas yang jelas pada screenshot ini.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = SchedulyyTheme.extendedColors.textSecondary
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
             }
         }
     }

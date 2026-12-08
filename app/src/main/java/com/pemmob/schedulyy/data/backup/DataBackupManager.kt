@@ -30,12 +30,11 @@ class DataBackupManager @Inject constructor(
     private val database: SchedulyyDatabase
 ) {
 
-    suspend fun exportToJson(): String {
+    suspend fun exportToJson(): String = database.withTransaction {
         val root = JSONObject()
         root.put("version", 1)
         root.put("exportedAt", Instant.now().toString())
 
-        // 1. Spaces
         val spaces = database.spaceDao().getAllSpacesSync()
         val spacesArray = JSONArray()
         for (s in spaces) {
@@ -53,7 +52,6 @@ class DataBackupManager @Inject constructor(
         }
         root.put("spaces", spacesArray)
 
-        // 2. Semesters
         val semesters = database.semesterDao().getAllSemestersSync()
         val semestersArray = JSONArray()
         for (sm in semesters) {
@@ -68,7 +66,6 @@ class DataBackupManager @Inject constructor(
         }
         root.put("semesters", semestersArray)
 
-        // 3. Courses
         val courses = database.courseDao().getAllCoursesSync()
         val coursesArray = JSONArray()
         for (c in courses) {
@@ -89,7 +86,6 @@ class DataBackupManager @Inject constructor(
         }
         root.put("courses", coursesArray)
 
-        // 4. Class Sessions
         val sessions = database.classSessionDao().getAllSessionsSync()
         val sessionsArray = JSONArray()
         for (cs in sessions) {
@@ -105,7 +101,6 @@ class DataBackupManager @Inject constructor(
         }
         root.put("sessions", sessionsArray)
 
-        // 5. Divisions
         val divisions = database.divisionDao().getAllDivisionsSync()
         val divisionsArray = JSONArray()
         for (d in divisions) {
@@ -119,7 +114,6 @@ class DataBackupManager @Inject constructor(
         }
         root.put("divisions", divisionsArray)
 
-        // 6. Prokers
         val prokers = database.prokerDao().getAllProkersSync()
         val prokersArray = JSONArray()
         for (p in prokers) {
@@ -137,7 +131,6 @@ class DataBackupManager @Inject constructor(
         }
         root.put("prokers", prokersArray)
 
-        // 7. Events
         val events = database.eventDao().getAllEventsSync()
         val eventsArray = JSONArray()
         for (e in events) {
@@ -157,7 +150,6 @@ class DataBackupManager @Inject constructor(
         }
         root.put("events", eventsArray)
 
-        // 8. Tasks
         val tasks = database.taskDao().getAllTasksSync()
         val tasksArray = JSONArray()
         for (t in tasks) {
@@ -181,7 +173,6 @@ class DataBackupManager @Inject constructor(
         }
         root.put("tasks", tasksArray)
 
-        // 9. SubTasks
         val subTasks = database.subTaskDao().getAllSubTasksSync()
         val subTasksArray = JSONArray()
         for (st in subTasks) {
@@ -196,236 +187,271 @@ class DataBackupManager @Inject constructor(
         }
         root.put("subTasks", subTasksArray)
 
-        return root.toString(2)
+        root.toString(2)
+    }
+
+    private fun JSONObject.optStringOrNull(key: String): String? {
+        if (!has(key) || isNull(key)) return null
+        val value = optString(key, "").trim()
+        return value.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+    }
+
+    private fun sortSpacesTopologically(spaces: List<SpaceEntity>): List<SpaceEntity> {
+        val remaining = spaces.toMutableList()
+        val sorted = mutableListOf<SpaceEntity>()
+        val insertedIds = mutableSetOf<Long>()
+        while (remaining.isNotEmpty()) {
+            val ready = remaining.filter { it.parentId == null || it.parentId in insertedIds }
+            if (ready.isEmpty()) {
+                // Break cycles or dangling parentIds gracefully by appending remainder
+                sorted.addAll(remaining)
+                break
+            }
+            sorted.addAll(ready)
+            insertedIds.addAll(ready.map { it.id })
+            remaining.removeAll(ready.toSet())
+        }
+        return sorted
     }
 
     suspend fun restoreFromJson(jsonString: String): Result<Int> = runCatching {
         val root = JSONObject(jsonString)
-        var totalRestored = 0
 
-        database.withTransaction {
-            // Restore Spaces
+        val spaces = buildList {
             if (root.has("spaces")) {
                 val array = root.getJSONArray("spaces")
-                val list = mutableListOf<SpaceEntity>()
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
-                    list.add(
+                    add(
                         SpaceEntity(
                             id = obj.optLong("id", 0L),
                             parentId = if (obj.isNull("parentId")) null else obj.optLong("parentId"),
                             type = SpaceType.valueOf(obj.optString("type", SpaceType.PRIBADI.name)),
-                            name = obj.optString("name", "Space"),
-                            colorKey = obj.optString("colorKey", "pastelButter"),
-                            iconKey = obj.optString("iconKey", "folder"),
+                            name = obj.optStringOrNull("name") ?: "Space",
+                            colorKey = obj.optStringOrNull("colorKey") ?: "pastelButter",
+                            iconKey = obj.optStringOrNull("iconKey") ?: "folder",
                             archived = obj.optBoolean("archived", false),
-                            createdAt = obj.optString("createdAt").takeIf { it.isNotBlank() }?.let { Instant.parse(it) } ?: Instant.now()
+                            createdAt = obj.optStringOrNull("createdAt")?.let { Instant.parse(it) } ?: Instant.now()
                         )
                     )
                 }
-                if (list.isNotEmpty()) {
-                    database.spaceDao().insertAll(list)
-                    totalRestored += list.size
-                }
             }
+        }.let(::sortSpacesTopologically)
 
-            // Restore Semesters
+        val semesters = buildList {
             if (root.has("semesters")) {
                 val array = root.getJSONArray("semesters")
-                val list = mutableListOf<SemesterEntity>()
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
-                    list.add(
+                    add(
                         SemesterEntity(
                             id = obj.optLong("id", 0L),
-                            name = obj.optString("name", "Semester"),
+                            name = obj.optStringOrNull("name") ?: "Semester",
                             startDate = LocalDate.parse(obj.getString("startDate")),
                             endDate = LocalDate.parse(obj.getString("endDate")),
                             active = obj.optBoolean("active", false)
                         )
                     )
                 }
-                if (list.isNotEmpty()) {
-                    database.semesterDao().insertAll(list)
-                    totalRestored += list.size
-                }
             }
+        }
 
-            // Restore Courses
+        val courses = buildList {
             if (root.has("courses")) {
                 val array = root.getJSONArray("courses")
-                val list = mutableListOf<CourseEntity>()
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
-                    list.add(
+                    add(
                         CourseEntity(
                             id = obj.optLong("id", 0L),
                             spaceId = obj.optLong("spaceId", 1L),
                             semesterId = if (obj.isNull("semesterId")) null else obj.optLong("semesterId"),
-                            name = obj.optString("name", "Matakuliah"),
-                            code = if (obj.isNull("code")) null else obj.optString("code"),
-                            lecturer = if (obj.isNull("lecturer")) null else obj.optString("lecturer"),
-                            room = if (obj.isNull("room")) null else obj.optString("room"),
+                            name = obj.optStringOrNull("name") ?: "Matakuliah",
+                            code = obj.optStringOrNull("code"),
+                            lecturer = obj.optStringOrNull("lecturer"),
+                            room = obj.optStringOrNull("room"),
                             sks = if (obj.isNull("sks")) null else obj.optInt("sks"),
-                            colorKey = obj.optString("colorKey", "sky"),
-                            iconKey = obj.optString("iconKey", "school"),
-                            link = if (obj.isNull("link")) null else obj.optString("link")
+                            colorKey = obj.optStringOrNull("colorKey") ?: "sky",
+                            iconKey = obj.optStringOrNull("iconKey") ?: "school",
+                            link = obj.optStringOrNull("link")
                         )
                     )
                 }
-                if (list.isNotEmpty()) {
-                    database.courseDao().insertAll(list)
-                    totalRestored += list.size
-                }
             }
+        }
 
-            // Restore Class Sessions
+        val sessions = buildList {
             if (root.has("sessions")) {
                 val array = root.getJSONArray("sessions")
-                val list = mutableListOf<ClassSessionEntity>()
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
-                    list.add(
+                    add(
                         ClassSessionEntity(
                             id = obj.optLong("id", 0L),
                             courseId = obj.optLong("courseId", 0L),
-                            dayOfWeek = obj.optInt("dayOfWeek", 1),
+                            dayOfWeek = obj.optInt("dayOfWeek", 1).coerceIn(1, 7),
                             startTime = LocalTime.parse(obj.getString("startTime")),
                             endTime = LocalTime.parse(obj.getString("endTime")),
-                            room = if (obj.isNull("room")) null else obj.optString("room")
+                            room = obj.optStringOrNull("room")
                         )
                     )
                 }
-                if (list.isNotEmpty()) {
-                    database.classSessionDao().insertAll(list)
-                    totalRestored += list.size
-                }
             }
+        }
 
-            // Restore Divisions
+        val divisions = buildList {
             if (root.has("divisions")) {
                 val array = root.getJSONArray("divisions")
-                val list = mutableListOf<DivisionEntity>()
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
-                    list.add(
+                    add(
                         DivisionEntity(
                             id = obj.optLong("id", 0L),
                             spaceId = obj.optLong("spaceId", 1L),
-                            name = obj.optString("name", "Divisi"),
-                            colorKey = if (obj.isNull("colorKey")) null else obj.optString("colorKey")
+                            name = obj.optStringOrNull("name") ?: "Divisi",
+                            colorKey = obj.optStringOrNull("colorKey")
                         )
                     )
                 }
-                if (list.isNotEmpty()) {
-                    database.divisionDao().insertAll(list)
-                    totalRestored += list.size
-                }
             }
+        }
 
-            // Restore Prokers
+        val prokers = buildList {
             if (root.has("prokers")) {
                 val array = root.getJSONArray("prokers")
-                val list = mutableListOf<ProkerEntity>()
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
-                    list.add(
+                    add(
                         ProkerEntity(
                             id = obj.optLong("id", 0L),
                             spaceId = obj.optLong("spaceId", 1L),
                             divisionId = if (obj.isNull("divisionId")) null else obj.optLong("divisionId"),
-                            name = obj.optString("name", "Proker"),
-                            description = if (obj.isNull("description")) null else obj.optString("description"),
-                            startDate = if (obj.isNull("startDate")) null else LocalDate.parse(obj.getString("startDate")),
-                            endDate = if (obj.isNull("endDate")) null else LocalDate.parse(obj.getString("endDate")),
+                            name = obj.optStringOrNull("name") ?: "Proker",
+                            description = obj.optStringOrNull("description"),
+                            startDate = obj.optStringOrNull("startDate")?.let { LocalDate.parse(it) },
+                            endDate = obj.optStringOrNull("endDate")?.let { LocalDate.parse(it) },
                             status = ProkerStatus.valueOf(obj.optString("status", ProkerStatus.RENCANA.name))
                         )
                     )
                 }
-                if (list.isNotEmpty()) {
-                    database.prokerDao().insertAll(list)
-                    totalRestored += list.size
-                }
             }
+        }
 
-            // Restore Events
+        val events = buildList {
             if (root.has("events")) {
                 val array = root.getJSONArray("events")
-                val list = mutableListOf<EventEntity>()
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
-                    list.add(
+                    add(
                         EventEntity(
                             id = obj.optLong("id", 0L),
                             spaceId = obj.optLong("spaceId", 1L),
                             prokerId = if (obj.isNull("prokerId")) null else obj.optLong("prokerId"),
-                            title = obj.optString("title", "Event"),
+                            title = obj.optStringOrNull("title") ?: "Event",
                             start = Instant.parse(obj.getString("start")),
-                            end = if (obj.isNull("end")) null else Instant.parse(obj.getString("end")),
-                            location = if (obj.isNull("location")) null else obj.optString("location"),
+                            end = obj.optStringOrNull("end")?.let { Instant.parse(it) },
+                            location = obj.optStringOrNull("location"),
                             type = EventType.valueOf(obj.optString("type", EventType.RAPAT.name)),
-                            notes = if (obj.isNull("notes")) null else obj.optString("notes"),
+                            notes = obj.optStringOrNull("notes"),
                             repeatWeekly = obj.optBoolean("repeatWeekly", false)
                         )
                     )
                 }
-                if (list.isNotEmpty()) {
-                    database.eventDao().insertAll(list)
-                    totalRestored += list.size
-                }
             }
+        }
 
-            // Restore Tasks
+        val tasks = buildList {
             if (root.has("tasks")) {
                 val array = root.getJSONArray("tasks")
-                val list = mutableListOf<TaskEntity>()
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
-                    list.add(
+                    add(
                         TaskEntity(
                             id = obj.optLong("id", 0L),
                             spaceId = obj.optLong("spaceId", 1L),
                             courseId = if (obj.isNull("courseId")) null else obj.optLong("courseId"),
                             prokerId = if (obj.isNull("prokerId")) null else obj.optLong("prokerId"),
-                            title = obj.optString("title", "Tugas"),
-                            notes = if (obj.isNull("notes")) null else obj.optString("notes"),
-                            deadline = if (obj.isNull("deadline")) null else Instant.parse(obj.getString("deadline")),
+                            title = obj.optStringOrNull("title") ?: "Tugas",
+                            notes = obj.optStringOrNull("notes"),
+                            deadline = obj.optStringOrNull("deadline")?.let { Instant.parse(it) },
                             hasTime = obj.optBoolean("hasTime", false),
                             priority = TaskPriority.valueOf(obj.optString("priority", TaskPriority.MEDIUM.name)),
                             status = TaskStatus.valueOf(obj.optString("status", TaskStatus.TODO.name)),
                             source = TaskSource.valueOf(obj.optString("source", TaskSource.MANUAL.name)),
-                            assigneeLabel = if (obj.isNull("assigneeLabel")) null else obj.optString("assigneeLabel"),
+                            assigneeLabel = obj.optStringOrNull("assigneeLabel"),
                             createdAt = Instant.parse(obj.getString("createdAt")),
-                            completedAt = if (obj.isNull("completedAt")) null else Instant.parse(obj.getString("completedAt"))
+                            completedAt = obj.optStringOrNull("completedAt")?.let { Instant.parse(it) }
                         )
                     )
                 }
-                if (list.isNotEmpty()) {
-                    database.taskDao().insertAll(list)
-                    totalRestored += list.size
-                }
             }
+        }
 
-            // Restore SubTasks
+        val subTasks = buildList {
             if (root.has("subTasks")) {
                 val array = root.getJSONArray("subTasks")
-                val list = mutableListOf<SubTaskEntity>()
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
-                    list.add(
+                    add(
                         SubTaskEntity(
                             id = obj.optLong("id", 0L),
                             taskId = obj.optLong("taskId", 0L),
-                            title = obj.optString("title", "Subtugas"),
+                            title = obj.optStringOrNull("title") ?: "Subtugas",
                             done = obj.optBoolean("done", false),
                             position = obj.optInt("position", 0)
                         )
                     )
                 }
-                if (list.isNotEmpty()) {
-                    database.subTaskDao().insertAll(list)
-                    totalRestored += list.size
-                }
+            }
+        }
+
+        var totalRestored = 0
+        database.withTransaction {
+            database.subTaskDao().deleteAll()
+            database.taskDao().deleteAll()
+            database.eventDao().deleteAll()
+            database.prokerDao().deleteAll()
+            database.divisionDao().deleteAll()
+            database.classSessionDao().deleteAll()
+            database.courseDao().deleteAll()
+            database.semesterDao().deleteAll()
+            database.spaceDao().deleteAll()
+
+            if (spaces.isNotEmpty()) {
+                database.spaceDao().insertAll(spaces)
+                totalRestored += spaces.size
+            }
+            if (semesters.isNotEmpty()) {
+                database.semesterDao().insertAll(semesters)
+                totalRestored += semesters.size
+            }
+            if (courses.isNotEmpty()) {
+                database.courseDao().insertAll(courses)
+                totalRestored += courses.size
+            }
+            if (sessions.isNotEmpty()) {
+                database.classSessionDao().insertAll(sessions)
+                totalRestored += sessions.size
+            }
+            if (divisions.isNotEmpty()) {
+                database.divisionDao().insertAll(divisions)
+                totalRestored += divisions.size
+            }
+            if (prokers.isNotEmpty()) {
+                database.prokerDao().insertAll(prokers)
+                totalRestored += prokers.size
+            }
+            if (events.isNotEmpty()) {
+                database.eventDao().insertAll(events)
+                totalRestored += events.size
+            }
+            if (tasks.isNotEmpty()) {
+                database.taskDao().insertAll(tasks)
+                totalRestored += tasks.size
+            }
+            if (subTasks.isNotEmpty()) {
+                database.subTaskDao().insertAll(subTasks)
+                totalRestored += subTasks.size
             }
         }
 

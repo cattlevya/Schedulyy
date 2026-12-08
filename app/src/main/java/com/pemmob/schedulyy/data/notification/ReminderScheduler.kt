@@ -5,13 +5,14 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import com.pemmob.schedulyy.data.local.dao.CourseWithSessions
 import com.pemmob.schedulyy.data.local.entity.ClassSessionEntity
 import com.pemmob.schedulyy.data.local.entity.CourseEntity
+import com.pemmob.schedulyy.data.local.entity.EventEntity
 import com.pemmob.schedulyy.data.local.entity.TaskEntity
 import com.pemmob.schedulyy.domain.model.TaskStatus
 import com.pemmob.schedulyy.domain.repository.ScheduleRepository
 import com.pemmob.schedulyy.domain.repository.SettingsRepository
+import com.pemmob.schedulyy.domain.repository.SpaceRepository
 import com.pemmob.schedulyy.domain.repository.TaskRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
@@ -33,11 +34,14 @@ class ReminderScheduler @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val taskRepository: TaskRepository,
     private val scheduleRepository: ScheduleRepository,
+    private val spaceRepository: SpaceRepository,
     private val settingsRepository: SettingsRepository
 ) {
+    // Mengambil instance WorkManager sistem Android
     private val workManager: WorkManager get() = WorkManager.getInstance(context)
 
     companion object {
+        // Tag pengelompokan untuk membatalkan seluruh pengingat sekaligus
         const val TAG_ALL_REMINDERS = "schedulyy_reminders"
         val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -49,6 +53,47 @@ class ReminderScheduler @Inject constructor(
             val deadlineDate = deadline.atZone(zone).toLocalDate()
             val h1Date = deadlineDate.minusDays(1)
             return LocalDateTime.of(h1Date, LocalTime.of(19, 0)).atZone(zone).toInstant()
+        }
+
+        fun enqueueSessionWork(
+            workManager: WorkManager,
+            sessionId: Long,
+            courseName: String,
+            room: String?,
+            dayOfWeek: Int,
+            startTime: LocalTime
+        ) {
+            val now = LocalDateTime.now()
+            val triggerDateTime = calculateNextSessionTrigger(dayOfWeek, startTime, now, 30)
+            val delayMs = Duration.between(now, triggerDateTime).toMillis()
+            val roomInfo = room?.takeIf { it.isNotBlank() }?.let { "di $it" } ?: ""
+            val timeStr = startTime.format(TIME_FORMATTER)
+
+            val data = Data.Builder()
+                .putString(ReminderWorker.KEY_TYPE, ReminderWorker.TYPE_SCHEDULE)
+                .putInt(ReminderWorker.KEY_ID, (1_000_000L + sessionId).toInt())
+                .putLong(ReminderWorker.KEY_SESSION_ID, sessionId)
+                .putInt(ReminderWorker.KEY_DAY_OF_WEEK, dayOfWeek)
+                .putInt(ReminderWorker.KEY_START_HOUR, startTime.hour)
+                .putInt(ReminderWorker.KEY_START_MINUTE, startTime.minute)
+                .putString(ReminderWorker.KEY_COURSE_NAME, courseName)
+                .putString(ReminderWorker.KEY_ROOM, room.orEmpty())
+                .putString(ReminderWorker.KEY_TITLE, courseName)
+                .putString(ReminderWorker.KEY_MESSAGE, "Mulai pukul $timeStr $roomInfo (30 menit lagi).")
+                .build()
+
+            val work = OneTimeWorkRequestBuilder<ReminderWorker>()
+                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                .setInputData(data)
+                .addTag(TAG_ALL_REMINDERS)
+                .addTag("session_$sessionId")
+                .build()
+
+            workManager.enqueueUniqueWork(
+                "session_reminder_$sessionId",
+                ExistingWorkPolicy.REPLACE,
+                work
+            )
         }
 
         fun calculateNextSessionTrigger(
@@ -70,26 +115,29 @@ class ReminderScheduler @Inject constructor(
 
     suspend fun scheduleAll() {
         val settings = settingsRepository.getUserSettings().first()
+        cancelAll()
         if (!settings.notificationsEnabled) {
-            cancelAll()
             return
         }
 
         val defaultOffsetMinutes = settings.defaultReminderMinutes
 
-        // 1. Jadwalkan Pengingat Tugas
         val tasksWithSubTasks = taskRepository.getAllTasksWithSubTasks().first()
         val activeTasks = tasksWithSubTasks.map { it.task }.filter { it.status != TaskStatus.DONE }
         for (task in activeTasks) {
             scheduleTaskReminder(task, defaultOffsetMinutes)
         }
 
-        // 2. Jadwalkan Pengingat Kelas Kuliah (30 menit sebelum mulai)
         val coursesWithSessions = scheduleRepository.getAllCoursesWithSessions().first()
         for (courseWithSessions in coursesWithSessions) {
             for (session in courseWithSessions.sessions) {
                 scheduleSessionReminder(courseWithSessions.course, session)
             }
+        }
+
+        val events = spaceRepository.getAllEvents().first()
+        for (event in events) {
+            scheduleEventReminder(event, defaultOffsetMinutes)
         }
     }
 
@@ -103,7 +151,7 @@ class ReminderScheduler @Inject constructor(
         val now = Instant.now()
         val zone = ZoneId.systemDefault()
 
-        // ── A. Pengingat Sesaat Sebelum Deadline (jika ada jam spesifik) ───
+        // ── A. Pengingat Sesaat Sebelum Deadline (misal 60 menit sebelum) ───
         if (task.hasTime) {
             val triggerInstant = calculateDeadlineTrigger(deadline, offsetMinutes)
             if (triggerInstant.isAfter(now)) {
@@ -124,6 +172,7 @@ class ReminderScheduler @Inject constructor(
                     .addTag("task_${task.id}")
                     .build()
 
+                // Enqueue dengan kebijakan REPLACE agar alarm lama ditimpa dengan setting terbaru
                 workManager.enqueueUniqueWork(
                     "task_deadline_${task.id}",
                     ExistingWorkPolicy.REPLACE,
@@ -165,28 +214,41 @@ class ReminderScheduler @Inject constructor(
     }
 
     fun scheduleSessionReminder(course: CourseEntity, session: ClassSessionEntity) {
-        val now = LocalDateTime.now()
-        val triggerDateTime = calculateNextSessionTrigger(session.dayOfWeek, session.startTime, now, 30)
-        val delayMs = Duration.between(now, triggerDateTime).toMillis()
-        val roomInfo = session.room?.takeIf { it.isNotBlank() }?.let { "di $it" } ?: ""
-        val timeStr = session.startTime.format(TIME_FORMATTER)
+        enqueueSessionWork(
+            workManager = workManager,
+            sessionId = session.id,
+            courseName = course.name,
+            room = session.room ?: course.room,
+            dayOfWeek = session.dayOfWeek,
+            startTime = session.startTime
+        )
+    }
+
+    fun scheduleEventReminder(event: EventEntity, offsetMinutes: Int = 60) {
+        val now = Instant.now()
+        val triggerInstant = event.start.minus(Duration.ofMinutes(offsetMinutes.toLong()))
+        if (!triggerInstant.isAfter(now)) return
+
+        val delayMs = Duration.between(now, triggerInstant).toMillis()
+        val timeStr = event.start.atZone(ZoneId.systemDefault()).toLocalTime().format(TIME_FORMATTER)
+        val locInfo = event.location?.takeIf { it.isNotBlank() }?.let { "di $it" } ?: ""
 
         val data = Data.Builder()
-            .putString(ReminderWorker.KEY_TYPE, ReminderWorker.TYPE_SCHEDULE)
-            .putInt(ReminderWorker.KEY_ID, session.id.toInt())
-            .putString(ReminderWorker.KEY_TITLE, course.name)
-            .putString(ReminderWorker.KEY_MESSAGE, "Mulai pukul $timeStr $roomInfo (30 menit lagi).")
+            .putString(ReminderWorker.KEY_TYPE, ReminderWorker.TYPE_EVENT)
+            .putInt(ReminderWorker.KEY_ID, (2_000_000L + event.id).toInt())
+            .putString(ReminderWorker.KEY_TITLE, event.title)
+            .putString(ReminderWorker.KEY_MESSAGE, "Dimulai pukul $timeStr $locInfo ($offsetMinutes menit lagi).".trim())
             .build()
 
         val work = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
             .setInputData(data)
             .addTag(TAG_ALL_REMINDERS)
-            .addTag("session_${session.id}")
+            .addTag("event_${event.id}")
             .build()
 
         workManager.enqueueUniqueWork(
-            "session_reminder_${session.id}",
+            "event_reminder_${event.id}",
             ExistingWorkPolicy.REPLACE,
             work
         )

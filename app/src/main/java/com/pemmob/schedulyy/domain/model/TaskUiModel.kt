@@ -31,12 +31,14 @@ data class TaskUiModel(
     val completedAt: Instant?
 ) {
     val isDone: Boolean get() = status == TaskStatus.DONE
+
     val subTaskProgress: Float
         get() = if (subTasks.isEmpty()) 0f
                 else subTasks.count { it.done }.toFloat() / subTasks.size
 }
 
 fun TaskWithSubTasks.toUiModel(now: Instant = Instant.now()): TaskUiModel {
+    // Menghitung kategori batas waktu (Hari ini, Besok, Terlewat, dll)
     val group = DeadlineGroupUtil.classify(
         deadline = task.deadline,
         hasTime = task.hasTime,
@@ -57,6 +59,7 @@ fun TaskWithSubTasks.toUiModel(now: Instant = Instant.now()): TaskUiModel {
         deadlineGroup = group,
         createdAt = task.createdAt,
         completedAt = task.completedAt,
+        // Memetakan list SubTaskEntity dari database menjadi list SubTaskUiModel
         subTasks = subTasks.map { sub ->
             SubTaskUiModel(
                 id = sub.id,
@@ -70,7 +73,7 @@ fun TaskWithSubTasks.toUiModel(now: Instant = Instant.now()): TaskUiModel {
 
 fun TaskUiModel.toEntity(): TaskEntity = TaskEntity(
     id = id,
-    spaceId = spaceId ?: 1L, // default Space Pribadi
+    spaceId = spaceId ?: 1L, // Jika spaceId bernilai null, default ke Space Pribadi (ID: 1L)
     courseId = courseId,
     prokerId = null,
     title = title,
@@ -92,3 +95,4 @@ fun SubTaskUiModel.toEntity(taskId: Long): SubTaskEntity = SubTaskEntity(
     done = done,
     position = position
 )
+

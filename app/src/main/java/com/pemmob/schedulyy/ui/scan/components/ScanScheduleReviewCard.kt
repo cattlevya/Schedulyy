@@ -51,7 +51,8 @@ fun ScanScheduleReviewCard(
     onUpdate: (ScanScheduleCandidate) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
+    val ext = SchedulyyTheme.extendedColors
+    val inkColor = ext.ink
     var isExpanded by remember { mutableStateOf(false) }
 
     val days = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
@@ -61,10 +62,10 @@ fun ScanScheduleReviewCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(if (candidate.isSelected) Color.White else Color(0xFFF9F9FB))
+            .background(if (candidate.isSelected) Color.White else ext.paperMuted)
             .border(
-                1.5.dp,
-                if (candidate.isSelected) inkColor else Color(0xFFD1D1D6),
+                1.dp,
+                if (candidate.isSelected) ext.skyBorder else ext.borderWarm,
                 RoundedCornerShape(16.dp)
             )
             .padding(14.dp)
@@ -80,7 +81,7 @@ fun ScanScheduleReviewCard(
                     .size(26.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (candidate.isSelected) inkColor else Color.White)
-                    .border(2.dp, inkColor, RoundedCornerShape(8.dp))
+                    .border(1.dp, SchedulyyTheme.extendedColors.borderWarm, RoundedCornerShape(8.dp))
                     .clickable(onClick = onToggleSelect),
                 contentAlignment = Alignment.Center
             ) {
@@ -217,11 +218,10 @@ fun ScanScheduleReviewCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFF2F2F7))
+                    .background(ext.paperMuted)
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Edit Nama Matkul
                 OutlinedTextField(
                     value = candidate.courseName,
                     onValueChange = { onUpdate(candidate.copy(courseName = it)) },
@@ -232,12 +232,11 @@ fun ScanScheduleReviewCard(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = Color.White,
                         unfocusedContainerColor = Color.White,
-                        focusedBorderColor = inkColor,
-                        unfocusedBorderColor = Color(0xFFD1D1D6)
+                        focusedBorderColor = ext.slateBlueDeep,
+                        unfocusedBorderColor = ext.borderWarm
                     )
                 )
 
-                // Pilih Hari (Chip 1..7)
                 Text(
                     text = "Hari Kuliah",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -250,8 +249,8 @@ fun ScanScheduleReviewCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) SchedulyyTheme.extendedColors.btnPeriwinkle else Color.White)
-                                .border(1.dp, inkColor, RoundedCornerShape(12.dp))
+                                .background(if (isSelected) ext.pastelButter else Color.White)
+                                .border(1.dp, ext.borderWarm, RoundedCornerShape(12.dp))
                                 .clickable { onUpdate(candidate.copy(dayOfWeek = dayNum)) }
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
@@ -267,7 +266,6 @@ fun ScanScheduleReviewCard(
                     }
                 }
 
-                // Jam Mulai & Selesai
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = candidate.startTime,
@@ -279,8 +277,8 @@ fun ScanScheduleReviewCard(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Color.White,
                             unfocusedContainerColor = Color.White,
-                            focusedBorderColor = inkColor,
-                            unfocusedBorderColor = Color(0xFFD1D1D6)
+                            focusedBorderColor = ext.slateBlueDeep,
+                            unfocusedBorderColor = ext.borderWarm
                         )
                     )
 
@@ -294,13 +292,12 @@ fun ScanScheduleReviewCard(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Color.White,
                             unfocusedContainerColor = Color.White,
-                            focusedBorderColor = inkColor,
-                            unfocusedBorderColor = Color(0xFFD1D1D6)
+                            focusedBorderColor = ext.slateBlueDeep,
+                            unfocusedBorderColor = ext.borderWarm
                         )
                     )
                 }
 
-                // Ruang & Dosen
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = candidate.room ?: "",
@@ -312,8 +309,8 @@ fun ScanScheduleReviewCard(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Color.White,
                             unfocusedContainerColor = Color.White,
-                            focusedBorderColor = inkColor,
-                            unfocusedBorderColor = Color(0xFFD1D1D6)
+                            focusedBorderColor = ext.slateBlueDeep,
+                            unfocusedBorderColor = ext.borderWarm
                         )
                     )
 
@@ -327,8 +324,8 @@ fun ScanScheduleReviewCard(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Color.White,
                             unfocusedContainerColor = Color.White,
-                            focusedBorderColor = inkColor,
-                            unfocusedBorderColor = Color(0xFFD1D1D6)
+                            focusedBorderColor = ext.slateBlueDeep,
+                            unfocusedBorderColor = ext.borderWarm
                         )
                     )
                 }

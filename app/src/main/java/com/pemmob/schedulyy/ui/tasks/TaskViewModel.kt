@@ -33,8 +33,6 @@ import javax.inject.Inject
 
 import com.pemmob.schedulyy.data.notification.ReminderScheduler
 
-// ─── UI State ────────────────────────────────────────────────────────────────
-
 data class TasksUiState(
     val groupedTasks: Map<DeadlineGroup, List<TaskUiModel>> = emptyMap(),
     val spaces: List<SpaceEntity> = emptyList(),
@@ -46,7 +44,7 @@ data class TasksUiState(
 
 data class AddEditTaskState(
     val isVisible: Boolean = false,
-    val editingTask: TaskUiModel? = null,  // null = mode tambah baru
+    val editingTask: TaskUiModel? = null,  // null = mode tambah baru, non-null = mode edit
     val title: String = "",
     val notes: String = "",
     val spaceId: Long = 1L,
@@ -64,8 +62,6 @@ data class AddSpaceState(
     val colorKey: String = "pastelButter"
 )
 
-// ─── ViewModel ───────────────────────────────────────────────────────────────
-
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 class TaskViewModel @Inject constructor(
@@ -74,31 +70,34 @@ class TaskViewModel @Inject constructor(
     private val reminderScheduler: ReminderScheduler
 ) : ViewModel() {
 
+    // Backing property MutableStateFlow (private agar tidak dimodifikasi langsung dari UI)
     private val _filterSpaceId = MutableStateFlow<Long?>(null)
     private val _query = MutableStateFlow("")
     private val _undoTask = MutableStateFlow<TaskUiModel?>(null)
 
-    /** Sheet tambah/edit tugas */
+    /** Sheet tambah/edit tugas (StateFlow yang diobserve UI) */
     val sheetState = MutableStateFlow(AddEditTaskState())
 
-    /** Sheet tambah Space/Folder baru */
+    /** Sheet tambah Space/Folder baru (StateFlow yang diobserve UI) */
     val addSpaceState = MutableStateFlow(AddSpaceState())
 
     val uiState: StateFlow<TasksUiState> = combine(
         _filterSpaceId.flatMapLatest { spaceId ->
-            if (spaceId == null) {
+            val stream = if (spaceId == null) {
                 taskRepo.getAllTasksWithSubTasks()
             } else {
                 taskRepo.getAllTasksWithSubTasks().map { list ->
                     list.filter { it.task.spaceId == spaceId }
                 }
             }
+            stream.map { spaceId to it }
         },
         _query.debounce(200),
         spaceRepo.getAllActiveSpaces(),
         _undoTask
-    ) { withSubTasks, query, spaces, undo ->
+    ) { (activeSpaceId, withSubTasks), query, spaces, undo ->
         val now = Instant.now()
+        // Konversi entity ke UI model, lalu filter berdasarkan kata kunci pencarian dan status selesai
         val filtered = withSubTasks
             .map { it.toUiModel(now) }
             .filter { task ->
@@ -106,33 +105,34 @@ class TaskViewModel @Inject constructor(
                 else task.title.contains(query, ignoreCase = true) ||
                         task.notes?.contains(query, ignoreCase = true) == true
             }
+            // Tampilkan tugas belum selesai ATAU tugas selesai yang tenggatnya hari ini
             .filter { it.status != TaskStatus.DONE || it.deadlineGroup == DeadlineGroup.TODAY }
 
+        // Mengelompokkan tugas berdasarkan batas waktu (OVERDUE, TODAY, THIS_WEEK, dll)
         val grouped = linkedMapOf<DeadlineGroup, MutableList<TaskUiModel>>()
         DeadlineGroup.entries.forEach { group -> grouped[group] = mutableListOf() }
         filtered.forEach { task -> grouped[task.deadlineGroup]?.add(task) }
 
+        // Mengembalikan state baru yang siap dirender Composable
         TasksUiState(
             groupedTasks = grouped.filter { it.value.isNotEmpty() },
             spaces = spaces,
-            filterSpaceId = _filterSpaceId.value,
+            filterSpaceId = activeSpaceId,
             query = query,
             isLoading = false,
             undoTask = undo
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TasksUiState())
 
-    // ─── Filter & Search ─────────────────────────────────────────────────────
-
+    /** Mengubah ID space yang ingin difilter */
     fun setFilterSpace(spaceId: Long?) {
         _filterSpaceId.value = spaceId
     }
 
+    /** Mengubah teks pencarian */
     fun setQuery(q: String) {
         _query.value = q
     }
-
-    // ─── Task Actions ─────────────────────────────────────────────────────────
 
     fun toggleDone(task: TaskUiModel) {
         viewModelScope.launch {
@@ -140,11 +140,13 @@ class TaskViewModel @Inject constructor(
             taskRepo.setTaskStatus(task.id, newStatus)
             if (newStatus == TaskStatus.DONE) {
                 _undoTask.value = task
+                reminderScheduler.cancelTaskReminder(task.id)
             }
             reminderScheduler.scheduleAll()
         }
     }
 
+    /** Membatalkan status selesai (Undo) */
     fun undoComplete() {
         viewModelScope.launch {
             _undoTask.value?.let { task ->
@@ -155,19 +157,21 @@ class TaskViewModel @Inject constructor(
         }
     }
 
+    /** Menutup opsi Undo */
     fun dismissUndo() {
         _undoTask.value = null
     }
 
+    /** Menghapus tugas dari database */
     fun deleteTask(task: TaskUiModel) {
         viewModelScope.launch {
             taskRepo.deleteTask(task.toEntity())
+            reminderScheduler.cancelTaskReminder(task.id)
             reminderScheduler.scheduleAll()
         }
     }
 
-    // ─── Add/Edit Sheet ───────────────────────────────────────────────────────
-
+    /** Membuka sheet untuk menambah tugas baru */
     fun openAddSheet(spaceId: Long = _filterSpaceId.value ?: 1L) {
         sheetState.value = AddEditTaskState(
             isVisible = true,
@@ -175,6 +179,7 @@ class TaskViewModel @Inject constructor(
         )
     }
 
+    /** Membuka sheet untuk mengedit tugas yang sudah ada */
     fun openEditSheet(task: TaskUiModel) {
         sheetState.value = AddEditTaskState(
             isVisible = true,
@@ -189,10 +194,12 @@ class TaskViewModel @Inject constructor(
         )
     }
 
+    /** Menutup sheet tambah/edit tugas */
     fun closeSheet() {
         sheetState.value = AddEditTaskState()
     }
 
+    // Helper method untuk memperbarui nilai-nilai field di dalam form
     fun updateSheetTitle(v: String)  { sheetState.value = sheetState.value.copy(title = v) }
     fun updateSheetNotes(v: String)  { sheetState.value = sheetState.value.copy(notes = v) }
     fun updateSheetSpace(id: Long)   { sheetState.value = sheetState.value.copy(spaceId = id) }
@@ -200,12 +207,14 @@ class TaskViewModel @Inject constructor(
     fun updateSheetHasTime(v: Boolean)  { sheetState.value = sheetState.value.copy(hasTime = v) }
     fun updateSheetPriority(p: TaskPriority) { sheetState.value = sheetState.value.copy(priority = p) }
 
+    /** Menambahkan baris checklist sub-tugas baru */
     fun addSubTask() {
         val current = sheetState.value.subTasks.toMutableList()
         current.add(SubTaskUiModel(id = 0, title = "", done = false, position = current.size))
         sheetState.value = sheetState.value.copy(subTasks = current)
     }
 
+    /** Memperbarui judul checklist sub-tugas pada indeks tertentu */
     fun updateSubTask(index: Int, title: String) {
         val current = sheetState.value.subTasks.toMutableList()
         if (index < current.size) {
@@ -214,6 +223,7 @@ class TaskViewModel @Inject constructor(
         }
     }
 
+    /** Menghapus baris sub-tugas pada indeks tertentu */
     fun removeSubTask(index: Int) {
         val current = sheetState.value.subTasks.toMutableList()
         if (index < current.size) {
@@ -224,51 +234,63 @@ class TaskViewModel @Inject constructor(
 
     fun saveTask() {
         val s = sheetState.value
-        if (s.title.isBlank()) return
+        if (s.isSaving || s.title.isBlank()) return
         sheetState.value = s.copy(isSaving = true)
 
         viewModelScope.launch {
-            val editId = s.editingTask?.id ?: 0L
-            val entity = TaskEntity(
-                id = editId,
-                spaceId = s.spaceId,
-                title = s.title.trim(),
-                notes = s.notes.trim().ifBlank { null },
-                deadline = s.deadline,
-                hasTime = s.hasTime,
-                priority = s.priority,
-                status = s.editingTask?.status ?: TaskStatus.TODO,
-                source = TaskSource.MANUAL,
-                createdAt = s.editingTask?.createdAt ?: Instant.now()
-            )
-            val subEntities = s.subTasks
-                .filter { it.title.isNotBlank() }
-                .mapIndexed { i, sub -> SubTaskEntity(
-                    id = sub.id,
-                    taskId = editId,
-                    title = sub.title.trim(),
-                    done = sub.done,
-                    position = i
-                )}
+            try {
+                val editing = s.editingTask
+                val editId = editing?.id ?: 0L
+                val existingEntity = if (editId != 0L) taskRepo.getTaskById(editId)?.task else null
+                val entity = TaskEntity(
+                    id = editId,
+                    spaceId = s.spaceId,
+                    courseId = existingEntity?.courseId ?: editing?.courseId,
+                    prokerId = existingEntity?.prokerId,
+                    title = s.title.trim(),
+                    notes = s.notes.trim().ifBlank { null },
+                    deadline = s.deadline,
+                    hasTime = s.hasTime,
+                    priority = s.priority,
+                    status = existingEntity?.status ?: editing?.status ?: TaskStatus.TODO,
+                    source = existingEntity?.source ?: editing?.source ?: TaskSource.MANUAL,
+                    assigneeLabel = existingEntity?.assigneeLabel ?: editing?.assigneeLabel,
+                    createdAt = existingEntity?.createdAt ?: editing?.createdAt ?: Instant.now(),
+                    completedAt = existingEntity?.completedAt
+                )
+                val subEntities = s.subTasks
+                    .filter { it.title.isNotBlank() }
+                    .mapIndexed { i, sub ->
+                        SubTaskEntity(
+                            id = sub.id,
+                            taskId = editId,
+                            title = sub.title.trim(),
+                            done = sub.done,
+                            position = i
+                        )
+                    }
 
-            if (editId == 0L) {
-                taskRepo.insertTask(entity, subEntities)
-            } else {
-                taskRepo.updateTask(entity)
-                // subtugas: hapus semua lama, insert baru
-                subEntities.forEach { taskRepo.insertTask(entity, listOf(it)) }
+                if (editId == 0L) {
+                    taskRepo.insertTask(entity, subEntities)
+                } else {
+                    taskRepo.updateTaskWithSubTasks(entity, subEntities)
+                }
+                reminderScheduler.scheduleAll()
+                sheetState.value = AddEditTaskState()
+            } finally {
+                if (sheetState.value.isSaving) {
+                    sheetState.value = sheetState.value.copy(isSaving = false)
+                }
             }
-            reminderScheduler.scheduleAll()
-            sheetState.value = AddEditTaskState()
         }
     }
 
-    // ─── Space / Folder Management ────────────────────────────────────────────
-
+    /** Membuka sheet dialog pembuatan Space baru */
     fun openSpaceSheet() {
         addSpaceState.value = AddSpaceState(isVisible = true)
     }
 
+    /** Menutup sheet pembuatan Space */
     fun closeSpaceSheet() {
         addSpaceState.value = AddSpaceState()
     }
@@ -285,6 +307,7 @@ class TaskViewModel @Inject constructor(
         addSpaceState.value = addSpaceState.value.copy(colorKey = colorKey)
     }
 
+    /** Menyimpan Space/Folder baru ke database dan langsung memfilternya */
     fun saveSpace() {
         val s = addSpaceState.value
         if (s.name.isBlank()) return

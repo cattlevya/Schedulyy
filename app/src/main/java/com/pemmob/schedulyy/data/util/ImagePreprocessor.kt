@@ -28,7 +28,7 @@ class ImagePreprocessor @Inject constructor(
 ) {
     suspend fun processImageUri(uri: Uri): ProcessedImage? = withContext(Dispatchers.IO) {
         try {
-            // 1. Baca ukuran asli tanpa alokasi memori
+            // inJustDecodeBounds = true hanya membaca metadata lebar & tinggi tanpa meload piksel gambar ke RAM
             val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 BitmapFactory.decodeStream(stream, null, boundsOptions)
@@ -37,36 +37,33 @@ class ImagePreprocessor @Inject constructor(
             val originalWidth = boundsOptions.outWidth
             val originalHeight = boundsOptions.outHeight
             if (originalWidth <= 0 || originalHeight <= 0) return@withContext null
-
-            // 2. Tentukan downsample factor
+            // Mencari faktor kelipatan 2 untuk mengurangi dimensi bitmap saat dibaca pertama kali
             val maxDimension = max(originalWidth, originalHeight)
             var sampleSize = 1
             while ((maxDimension / sampleSize) > MAX_EDGE_PX * 1.5) {
                 sampleSize *= 2
             }
-
-            // 3. Decode bitmap terkompresi
+            // RGB_565 menggunakan 2 byte per piksel (50% lebih hemat RAM dibanding format default ARGB_8888 4 byte)
             val decodeOptions = BitmapFactory.Options().apply {
                 inSampleSize = sampleSize
-                inPreferredConfig = Bitmap.Config.RGB_565 // Menghemat memori RAM
+                inPreferredConfig = Bitmap.Config.RGB_565
             }
 
             val rawBitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
                 BitmapFactory.decodeStream(stream, null, decodeOptions)
             } ?: return@withContext null
-
-            // 4. Koreksi rotasi EXIF
+            // Memastikan foto dari kamera ponsel tidak terbalik / miring 90 derajat
             val rotationDegrees = getExifRotation(context, uri)
             val orientedBitmap = if (rotationDegrees != 0f) {
                 val matrix = Matrix().apply { postRotate(rotationDegrees) }
                 Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true).also {
+                    // Daur ulang bitmap mentah lama untuk membebaskan memori native Android
                     if (it != rawBitmap) rawBitmap.recycle()
                 }
             } else {
                 rawBitmap
             }
-
-            // 5. Scale down jika sisi terpanjang masih > MAX_EDGE_PX
+            // Membatasi sisi terpanjang maksimal 1600 px agar tidak membebani ukuran request JSON
             val currentMax = max(orientedBitmap.width, orientedBitmap.height)
             val finalBitmap = if (currentMax > MAX_EDGE_PX) {
                 val scale = MAX_EDGE_PX.toFloat() / currentMax
@@ -78,13 +75,11 @@ class ImagePreprocessor @Inject constructor(
             } else {
                 orientedBitmap
             }
-
-            // 6. Kompresi JPEG ~85%
+            // Kualitas 85% mempertahankan ketajaman teks jadwal/tugas untuk OCR Vision sekaligus memangkas ukuran byte
             val outputStream = ByteArrayOutputStream()
             finalBitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream)
             val imageBytes = outputStream.toByteArray()
-
-            // 7. Base64 encoding
+            // Mengubah byte gambar ke string teks Base64 untuk dikirimkan via inlineData REST API Gemini
             val base64 = Base64.getEncoder().encodeToString(imageBytes)
 
             ProcessedImage(

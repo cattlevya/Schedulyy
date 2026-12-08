@@ -36,33 +36,51 @@ object DatabaseModule {
         ).build()
     }
 
+    /**
+     * Provider DAO (Data Access Object):
+     * Method-method berikut menyuntikkan masing-masing DAO dari instance SchedulyyDatabase.
+     * Setiap Repository yang membutuhkan akses tabel cukup meminta DAO ini via constructor injection
+     * tanpa perlu tahu cara menginstansiasi database.
+     */
+
+    // Menyediakan DAO untuk tabel Spaces (ruang kerja/kategori)
     @Provides
     fun provideSpaceDao(db: SchedulyyDatabase): SpaceDao = db.spaceDao()
 
+    // Menyediakan DAO untuk tabel Semester
     @Provides
     fun provideSemesterDao(db: SchedulyyDatabase): SemesterDao = db.semesterDao()
 
+    // Menyediakan DAO untuk tabel Mata Kuliah (Courses)
     @Provides
     fun provideCourseDao(db: SchedulyyDatabase): CourseDao = db.courseDao()
 
+    // Menyediakan DAO untuk tabel Sesi Jadwal Kuliah (Class Sessions)
     @Provides
     fun provideClassSessionDao(db: SchedulyyDatabase): ClassSessionDao = db.classSessionDao()
 
+    // Menyediakan DAO untuk tabel Divisi Organisasi
     @Provides
     fun provideDivisionDao(db: SchedulyyDatabase): DivisionDao = db.divisionDao()
 
+    // Menyediakan DAO untuk tabel Program Kerja (Proker)
     @Provides
     fun provideProkerDao(db: SchedulyyDatabase): ProkerDao = db.prokerDao()
 
+    // Menyediakan DAO untuk tabel Kegiatan/Acara (Events)
     @Provides
     fun provideEventDao(db: SchedulyyDatabase): EventDao = db.eventDao()
 
+    // Menyediakan DAO untuk tabel Tugas (Tasks)
     @Provides
     fun provideTaskDao(db: SchedulyyDatabase): TaskDao = db.taskDao()
 
+    // Menyediakan DAO untuk tabel Sub-tugas (Checklist)
     @Provides
     fun provideSubTaskDao(db: SchedulyyDatabase): SubTaskDao = db.subTaskDao()
 
+    // Menyediakan DAO untuk tabel Pengingat/Alarm (Reminders)
     @Provides
     fun provideReminderDao(db: SchedulyyDatabase): ReminderDao = db.reminderDao()
 }
+

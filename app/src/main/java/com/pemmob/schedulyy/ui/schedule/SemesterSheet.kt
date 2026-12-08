@@ -55,6 +55,10 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+// Komponen Bottom Sheet (ModalBottomSheet) untuk mengelola data Semester Akademik.
+// Memungkinkan pengguna menentukan Nama Semester (contoh: "Semester Gasal 2024/2025"),
+// Tanggal Mulai dan Selesai (via DatePickerDialog), serta toggle status Aktif.
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SemesterSheet(
@@ -158,7 +162,7 @@ fun SemesterSheet(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.background)
-                        .border(1.5.dp, inkColor.copy(0.25f), RoundedCornerShape(12.dp))
+                        .border(1.dp, SchedulyyTheme.extendedColors.borderWarm.copy(0.25f), RoundedCornerShape(12.dp))
                         .clickable {
                             DatePickerDialog(
                                 context,
@@ -210,7 +214,7 @@ fun SemesterSheet(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.background)
-                        .border(1.5.dp, inkColor.copy(0.25f), RoundedCornerShape(12.dp))
+                        .border(1.dp, SchedulyyTheme.extendedColors.borderWarm.copy(0.25f), RoundedCornerShape(12.dp))
                         .clickable {
                             DatePickerDialog(
                                 context,
@@ -279,8 +283,7 @@ fun SemesterSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(SchedulyyTheme.extendedColors.btnPeriwinkle)
-                    .border(2.dp, inkColor, RoundedCornerShape(14.dp))
+                    .background(SchedulyyTheme.extendedColors.slateBlueDeep)
                     .clickable { viewModel.saveSemester() }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center
@@ -289,7 +292,7 @@ fun SemesterSheet(
                     text = stringResource(R.string.sheet_semester_save),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = inkColor
+                    color = Color.White
                 )
             }
 

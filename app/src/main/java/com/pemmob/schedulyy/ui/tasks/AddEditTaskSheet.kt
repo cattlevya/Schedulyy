@@ -57,6 +57,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+// Komponen Bottom Sheet (ModalBottomSheet) untuk formulir Tambah dan Edit Tugas (Tasks).
+// Mengimplementasikan Material 3 Bottom Sheet, Date & Time Picker dialog native Android,
+// seleksi prioritas (Low, Medium, High), serta sub-tugas dinamis (tambah/hapus sub-task).
+
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -67,6 +71,8 @@ fun AddEditTaskSheet(
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 ) {
     val state by viewModel.sheetState.collectAsState()
+    
+    // Jika state tidak visible, jangan render apapun (keluar awal / early return)
     if (!state.isVisible) return
 
     val inkColor = SchedulyyTheme.extendedColors.ink
@@ -74,11 +80,12 @@ fun AddEditTaskSheet(
     val zone = ZoneId.systemDefault()
 
     ModalBottomSheet(
-        onDismissRequest = { viewModel.closeSheet() },
+        onDismissRequest = { viewModel.closeSheet() }, // Dipanggil saat user tap di luar sheet atau swipe down
         sheetState = sheetState,
         containerColor = Color.White,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
+            // Handle pegangan garis abu-abu di bagian atas sheet
             Box(
                 modifier = Modifier
                     .padding(vertical = 10.dp)
@@ -92,17 +99,17 @@ fun AddEditTaskSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState()) // Mendukung scroll jika konten melebihi tinggi layar
                 .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
-                .imePadding()
+                .navigationBarsPadding() // Mencegah konten tertutup navigation bar Android
+                .imePadding()            // Mencegah input tertutup oleh soft keyboard (Input Method Editor)
         ) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Judul dinamis: "Tambah Tugas" atau "Edit Tugas" tergantung mode
                 Text(
                     text = if (state.editingTask == null)
                         stringResource(R.string.sheet_add_task)
@@ -112,6 +119,7 @@ fun AddEditTaskSheet(
                     fontSize = 26.sp,
                     color = inkColor
                 )
+                // Tombol silang untuk menutup sheet
                 IconButton(onClick = { viewModel.closeSheet() }) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close), tint = inkColor)
                 }
@@ -121,7 +129,6 @@ fun AddEditTaskSheet(
             HorizontalDivider(color = inkColor.copy(0.1f))
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Judul
             SheetSectionLabel(stringResource(R.string.sheet_label_title))
             OutlinedTextField(
                 value = state.title,
@@ -144,7 +151,6 @@ fun AddEditTaskSheet(
             )
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Catatan
             SheetSectionLabel(stringResource(R.string.sheet_label_notes))
             OutlinedTextField(
                 value = state.notes,
@@ -168,23 +174,23 @@ fun AddEditTaskSheet(
             )
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Deadline
             SheetSectionLabel(stringResource(R.string.sheet_label_deadline))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Pilih tanggal
+                // Format label tanggal (contoh: "15 Okt 2026")
                 val deadlineDate = state.deadline?.atZone(zone)?.toLocalDate()
                 val dateLabel = deadlineDate?.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale("id")))
                     ?: stringResource(R.string.sheet_no_date)
 
+                // Tombol pemilih tanggal menggunakan DatePickerDialog bawaan Android
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (deadlineDate != null) SchedulyyTheme.extendedColors.pastelButter else Color(0xFFF5F5F5))
-                        .border(1.5.dp, inkColor.copy(if (deadlineDate != null) 1f else 0.2f), RoundedCornerShape(10.dp))
+                        .border(1.dp, SchedulyyTheme.extendedColors.borderWarm.copy(if (deadlineDate != null) 1f else 0.2f), RoundedCornerShape(10.dp))
                         .clickable {
                             val today = LocalDate.now()
                             DatePickerDialog(
@@ -210,7 +216,7 @@ fun AddEditTaskSheet(
                     }
                 }
 
-                // Toggle jam
+                // Tombol pemilih jam (opsional, muncul jika tanggal sudah dipilih)
                 if (state.deadline != null) {
                     val timeLabel = if (state.hasTime) {
                         state.deadline!!.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
@@ -221,31 +227,31 @@ fun AddEditTaskSheet(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (state.hasTime) SchedulyyTheme.extendedColors.pastelMint else Color(0xFFF5F5F5))
-                            .border(1.5.dp, inkColor.copy(if (state.hasTime) 1f else 0.2f), RoundedCornerShape(10.dp))
-                            .clickable {
-                                if (state.hasTime) {
-                                    viewModel.updateSheetHasTime(false)
-                                } else {
-                                    val t = state.deadline!!.atZone(zone).toLocalTime()
-                                    TimePickerDialog(
-                                        context,
-                                        { _, h, m ->
-                                            val date = state.deadline!!.atZone(zone).toLocalDate()
-                                            viewModel.updateSheetDeadline(
-                                                date.atTime(h, m).atZone(zone).toInstant()
-                                            )
-                                            viewModel.updateSheetHasTime(true)
-                                        },
-                                        t.hour, t.minute, true
-                                    ).show()
-                                }
+                            .border(1.dp, SchedulyyTheme.extendedColors.borderWarm.copy(if (state.hasTime) 1f else 0.2f), RoundedCornerShape(10.dp))
+                        .clickable {
+                            if (state.hasTime) {
+                                viewModel.updateSheetHasTime(false)
+                            } else {
+                                val t = state.deadline!!.atZone(zone).toLocalTime()
+                                TimePickerDialog(
+                                    context,
+                                    { _, h, m ->
+                                        val date = state.deadline!!.atZone(zone).toLocalDate()
+                                        viewModel.updateSheetDeadline(
+                                            date.atTime(h, m).atZone(zone).toInstant()
+                                        )
+                                        viewModel.updateSheetHasTime(true)
+                                    },
+                                    t.hour, t.minute, true
+                                ).show()
                             }
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
                         Text(timeLabel, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = inkColor)
                     }
 
-                    // Hapus deadline
+                    // Tombol silang untuk menghapus deadline
                     IconButton(
                         onClick = {
                             viewModel.updateSheetDeadline(null)
@@ -259,7 +265,6 @@ fun AddEditTaskSheet(
             }
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Prioritas
             SheetSectionLabel(stringResource(R.string.sheet_label_priority))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TaskPriority.entries.forEach { p ->
@@ -293,7 +298,6 @@ fun AddEditTaskSheet(
             }
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Subtugas
             SheetSectionLabel(stringResource(R.string.sheet_label_subtasks))
             state.subTasks.forEachIndexed { i, sub ->
                 Row(
@@ -301,12 +305,12 @@ fun AddEditTaskSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Mini checkbox
+                    // Checkbox kecil indikator penyelesaian sub-tugas
                     Box(
                         modifier = Modifier
                             .size(20.dp)
                             .clip(CircleShape)
-                            .border(1.5.dp, inkColor.copy(0.4f), CircleShape)
+                            .border(1.dp, SchedulyyTheme.extendedColors.borderWarm.copy(0.4f), CircleShape)
                             .background(if (sub.done) SchedulyyTheme.extendedColors.pastelMint else Color.White),
                         contentAlignment = Alignment.Center
                     ) {
@@ -314,6 +318,7 @@ fun AddEditTaskSheet(
                             Icon(Icons.Outlined.Check, null, tint = inkColor, modifier = Modifier.size(12.dp))
                         }
                     }
+                    // Input teks nama sub-tugas
                     OutlinedTextField(
                         value = sub.title,
                         onValueChange = { viewModel.updateSubTask(i, it) },
@@ -328,12 +333,13 @@ fun AddEditTaskSheet(
                             unfocusedTextColor = inkColor
                         )
                     )
+                    // Tombol hapus baris sub-tugas
                     IconButton(onClick = { viewModel.removeSubTask(i) }, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Default.Close, contentDescription = null, tint = inkColor.copy(0.4f), modifier = Modifier.size(16.dp))
                     }
                 }
             }
-            // Tambah subtugas
+            // Tombol untuk menambah baris sub-tugas baru
             Row(
                 modifier = Modifier
                     .clickable { viewModel.addSubTask() }
@@ -351,41 +357,37 @@ fun AddEditTaskSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Tombol Simpan
             val canSave = state.title.isNotBlank() && !state.isSaving
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .padding(start = 3.dp, top = 3.dp)
-                        .background(inkColor, RoundedCornerShape(14.dp))
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (canSave) SchedulyyTheme.extendedColors.btnPeriwinkle else Color(0xFFE5E5EA),
-                            RoundedCornerShape(14.dp)
-                        )
-                        .border(2.dp, inkColor, RoundedCornerShape(14.dp))
-                        .clickable(enabled = canSave) { viewModel.saveTask() }
-                        .padding(vertical = 14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (state.isSaving) stringResource(R.string.sheet_saving)
-                               else stringResource(R.string.sheet_save),
-                        fontWeight = FontWeight.SemiBold,
-                        color = inkColor
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        if (canSave) SchedulyyTheme.extendedColors.slateBlueDeep
+                        else SchedulyyTheme.extendedColors.paperMuted,
+                        RoundedCornerShape(14.dp)
                     )
-                }
+                    .clickable(enabled = canSave) { viewModel.saveTask() }
+                    .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (state.isSaving) stringResource(R.string.sheet_saving)
+                           else stringResource(R.string.sheet_save),
+                    fontWeight = FontWeight.Bold,
+                    color = if (canSave) Color.White else SchedulyyTheme.extendedColors.textSecondary
+                )
             }
             Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
 
+/**
+ * Komponen reusable untuk label judul seksi di dalam Bottom Sheet.
+ *
+ * @param text Teks judul label (contoh: "JUDUL TUGAS", "DEADLINE").
+ */
 @Composable
 private fun SheetSectionLabel(text: String) {
     Text(

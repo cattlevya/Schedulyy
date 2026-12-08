@@ -158,7 +158,6 @@ fun AddCourseSheet(
                 }
             }
 
-            // 1. Nama Matkul
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = stringResource(R.string.sheet_course_name),
@@ -188,7 +187,6 @@ fun AddCourseSheet(
                 )
             }
 
-            // 2. Kode Matkul & Ruang Default
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -246,7 +244,6 @@ fun AddCourseSheet(
                 }
             }
 
-            // 3. Dosen
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = stringResource(R.string.sheet_course_lecturer),
@@ -276,7 +273,6 @@ fun AddCourseSheet(
                 )
             }
 
-            // 4. Bobot SKS & Warna Tema
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -352,7 +348,6 @@ fun AddCourseSheet(
 
             HorizontalDivider(color = inkColor.copy(alpha = 0.1f))
 
-            // 5. Sesi Kelas (Multi-session)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -381,7 +376,7 @@ fun AddCourseSheet(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
                             .background(MaterialTheme.colorScheme.background)
-                            .border(1.5.dp, inkColor.copy(0.3f), RoundedCornerShape(14.dp))
+                            .border(1.dp, SchedulyyTheme.extendedColors.borderWarm.copy(0.3f), RoundedCornerShape(14.dp))
                             .padding(12.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -556,17 +551,16 @@ fun AddCourseSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(SchedulyyTheme.extendedColors.btnPeriwinkle)
-                    .border(2.dp, inkColor, RoundedCornerShape(14.dp))
-                    .clickable { viewModel.saveCourse() }
+                    .background(SchedulyyTheme.extendedColors.slateBlueDeep)
+                    .clickable(enabled = !state.isSaving) { viewModel.saveCourse() }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = stringResource(R.string.sheet_course_save),
+                    text = if (state.isSaving) "Menyimpan..." else stringResource(R.string.sheet_course_save),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = inkColor
+                    color = Color.White
                 )
             }
 

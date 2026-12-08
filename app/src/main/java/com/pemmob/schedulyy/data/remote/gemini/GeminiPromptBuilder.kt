@@ -6,6 +6,12 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
+/**
+ * [Object: GeminiPromptBuilder]
+ * Objek Singleton helper (utility) untuk menyusun System Prompt AI.
+ * Menggabungkan konteks dinamis (hari ini, zona waktu, mata kuliah terdaftar, nama organisasi/space)
+ * dan instruksi aturan ekstraksi terstruktur agar Google Gemini menghasilkan JSON yang valid dan akurat.
+ */
 object GeminiPromptBuilder {
 
     fun buildSystemPrompt(
@@ -16,7 +22,6 @@ object GeminiPromptBuilder {
         val todayStr = today.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val weekdayStr = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale("id"))
         val zone = ZoneId.systemDefault().id
-
         val coursesContext = if (existingCourses.isNotEmpty()) {
             "Matkul terdaftar: " + existingCourses.joinToString(", ")
         } else {
@@ -25,6 +30,7 @@ object GeminiPromptBuilder {
 
         val spaceContext = "Space tujuan: '$spaceName'. $coursesContext"
 
+        // Mengembalikan prompt instruksi komprehensif untuk ekstraksi multimodal OCR/Vision
         return """
 Kamu adalah asisten cerdas yang mengekstrak data jadwal kuliah dan tugas akademik dari screenshot mahasiswa Indonesia (SIAKAD, Google Calendar, chat WhatsApp/Telegram, LMS Moodle/Google Classroom).
 

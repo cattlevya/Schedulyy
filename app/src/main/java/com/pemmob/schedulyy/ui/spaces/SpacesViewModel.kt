@@ -6,10 +6,14 @@ import com.pemmob.schedulyy.data.local.entity.SpaceEntity
 import com.pemmob.schedulyy.domain.model.SpaceType
 import com.pemmob.schedulyy.domain.repository.SpaceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -27,6 +31,7 @@ data class CreateSpaceState(
     val template: String = "HIMPUNAN", // HIMPUNAN, KEPANITIAAN, UKM, KOSONG
     val colorKey: String = "mint",
     val parentId: Long? = null,
+    val isSaving: Boolean = false,
     val errorMessage: String? = null
 )
 
@@ -36,6 +41,7 @@ data class SpacesUiState(
     val isLoading: Boolean = false
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SpacesViewModel @Inject constructor(
     private val spaceRepository: SpaceRepository
@@ -51,39 +57,34 @@ class SpacesViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            _currentParentId.collect { parentId ->
-                loadSpaces(parentId)
-            }
-        }
-    }
-
-    private fun loadSpaces(parentId: Long?) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            val parent = if (parentId != null) spaceRepository.getSpaceById(parentId) else null
-
-            val spaceFlow = if (parentId == null) {
-                spaceRepository.getRootSpaces()
-            } else {
-                spaceRepository.getChildSpaces(parentId)
-            }
-
-            spaceFlow.collect { rawSpaces ->
-                val uiSpaces = rawSpaces.map { space ->
-                    val childCount = spaceRepository.getChildSpaces(space.id).firstOrNull()?.size ?: 0
-                    val prokerCount = spaceRepository.getProkersBySpace(space.id).firstOrNull()?.size ?: 0
-                    SpaceItemUiModel(
-                        space = space,
-                        subFolderCount = childCount,
-                        prokerCount = prokerCount
-                    )
+            _currentParentId.flatMapLatest { parentId ->
+                flow {
+                    _uiState.update { it.copy(isLoading = true) }
+                    val parent = if (parentId != null) spaceRepository.getSpaceById(parentId) else null
+                    val spaceFlow = if (parentId == null) {
+                        spaceRepository.getRootSpaces()
+                    } else {
+                        spaceRepository.getChildSpaces(parentId)
+                    }
+                    spaceFlow.map { rawSpaces ->
+                        val uiSpaces = rawSpaces.map { space ->
+                            val childCount = spaceRepository.getChildSpaces(space.id).firstOrNull()?.size ?: 0
+                            val prokerCount = spaceRepository.getProkersBySpace(space.id).firstOrNull()?.size ?: 0
+                            SpaceItemUiModel(
+                                space = space,
+                                subFolderCount = childCount,
+                                prokerCount = prokerCount
+                            )
+                        }
+                        SpacesUiState(
+                            currentParent = parent,
+                            spaces = uiSpaces,
+                            isLoading = false
+                        )
+                    }.collect { state -> emit(state) }
                 }
-
-                _uiState.value = SpacesUiState(
-                    currentParent = parent,
-                    spaces = uiSpaces,
-                    isLoading = false
-                )
+            }.collect { newState ->
+                _uiState.value = newState
             }
         }
     }
@@ -115,24 +116,28 @@ class SpacesViewModel @Inject constructor(
 
     fun saveSpace() {
         val state = _createSheetState.value
+        if (state.isSaving) return
         val trimmed = state.name.trim()
         if (trimmed.isEmpty()) {
             _createSheetState.update { it.copy(errorMessage = "Nama folder tidak boleh kosong") }
             return
         }
 
+        _createSheetState.update { it.copy(isSaving = true, errorMessage = null) }
         viewModelScope.launch {
-            val space = SpaceEntity(
-                parentId = state.parentId,
-                type = state.type,
-                name = trimmed,
-                colorKey = state.colorKey,
-                iconKey = "folder"
-            )
-
-            spaceRepository.insertSpaceWithTemplate(space, state.template)
-            _createSheetState.value = CreateSpaceState(isVisible = false)
-            loadSpaces(_currentParentId.value)
+            try {
+                val space = SpaceEntity(
+                    parentId = state.parentId,
+                    type = state.type,
+                    name = trimmed,
+                    colorKey = state.colorKey,
+                    iconKey = "folder"
+                )
+                spaceRepository.insertSpaceWithTemplate(space, state.template)
+                _createSheetState.value = CreateSpaceState(isVisible = false)
+            } finally {
+                _createSheetState.update { it.copy(isSaving = false) }
+            }
         }
     }
 }

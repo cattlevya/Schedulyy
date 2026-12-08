@@ -27,6 +27,7 @@
     <string name="id_label_semester">SEMESTER</string>
     <string name="id_label_major">JURUSAN</string>
     <string name="id_label_nim">NIM</string>
+    <string name="id_label_campus">KAMPUS</string>
     <string name="cd_profile_photo">Foto Profil</string>
     <string name="ipod_label_next">SELANJUTNYA</string>
     <string name="cd_prev_schedule">Jadwal Sebelumnya</string>
@@ -365,4 +366,5 @@
     <string name="quick_action_task">Tambah Tugas Manual</string>
     <string name="quick_action_course">Tambah Sesi Kuliah</string>
     <string name="quick_action_event">Tambah Agenda Kegiatan</string>
+    <string name="campus_sync_title">Sinkronisasi Portal Kampus</string>
 </resources>

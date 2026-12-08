@@ -48,17 +48,18 @@ fun ScanTaskReviewCard(
     onUpdate: (ScanTaskCandidate) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
+    val ext = SchedulyyTheme.extendedColors
+    val inkColor = ext.ink
     var isExpanded by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(if (candidate.isSelected) Color.White else Color(0xFFF9F9FB))
+            .background(if (candidate.isSelected) Color.White else ext.paperMuted)
             .border(
-                1.5.dp,
-                if (candidate.isSelected) inkColor else Color(0xFFD1D1D6),
+                1.dp,
+                if (candidate.isSelected) ext.skyBorder else ext.borderWarm,
                 RoundedCornerShape(16.dp)
             )
             .padding(14.dp)
@@ -74,7 +75,7 @@ fun ScanTaskReviewCard(
                     .size(26.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (candidate.isSelected) inkColor else Color.White)
-                    .border(2.dp, inkColor, RoundedCornerShape(8.dp))
+                    .border(1.dp, SchedulyyTheme.extendedColors.borderWarm, RoundedCornerShape(8.dp))
                     .clickable(onClick = onToggleSelect),
                 contentAlignment = Alignment.Center
             ) {
@@ -282,11 +283,10 @@ fun ScanTaskReviewCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFF2F2F7))
+                    .background(ext.paperMuted)
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Edit Judul Tugas
                 OutlinedTextField(
                     value = candidate.title,
                     onValueChange = { onUpdate(candidate.copy(title = it)) },
@@ -297,12 +297,11 @@ fun ScanTaskReviewCard(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = Color.White,
                         unfocusedContainerColor = Color.White,
-                        focusedBorderColor = inkColor,
-                        unfocusedBorderColor = Color(0xFFD1D1D6)
+                        focusedBorderColor = ext.slateBlueDeep,
+                        unfocusedBorderColor = ext.borderWarm
                     )
                 )
 
-                // Edit Matkul Terkait & Prioritas
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = candidate.courseName ?: "",
@@ -314,12 +313,11 @@ fun ScanTaskReviewCard(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Color.White,
                             unfocusedContainerColor = Color.White,
-                            focusedBorderColor = inkColor,
-                            unfocusedBorderColor = Color(0xFFD1D1D6)
+                            focusedBorderColor = ext.slateBlueDeep,
+                            unfocusedBorderColor = ext.borderWarm
                         )
                     )
 
-                    // Pilihan Prioritas Chip
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Prioritas",
@@ -333,8 +331,8 @@ fun ScanTaskReviewCard(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isSelected) SchedulyyTheme.extendedColors.btnPeriwinkle else Color.White)
-                                        .border(1.dp, inkColor, RoundedCornerShape(8.dp))
+                                        .background(if (isSelected) ext.pastelButter else Color.White)
+                                        .border(1.dp, ext.borderWarm, RoundedCornerShape(8.dp))
                                         .clickable { onUpdate(candidate.copy(priority = p)) }
                                         .padding(horizontal = 6.dp, vertical = 4.dp)
                                 ) {
@@ -352,7 +350,6 @@ fun ScanTaskReviewCard(
                     }
                 }
 
-                // Deadline Date & Time
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = candidate.deadlineDate ?: "",
@@ -364,8 +361,8 @@ fun ScanTaskReviewCard(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Color.White,
                             unfocusedContainerColor = Color.White,
-                            focusedBorderColor = inkColor,
-                            unfocusedBorderColor = Color(0xFFD1D1D6)
+                            focusedBorderColor = ext.slateBlueDeep,
+                            unfocusedBorderColor = ext.borderWarm
                         )
                     )
 
@@ -379,13 +376,12 @@ fun ScanTaskReviewCard(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Color.White,
                             unfocusedContainerColor = Color.White,
-                            focusedBorderColor = inkColor,
-                            unfocusedBorderColor = Color(0xFFD1D1D6)
+                            focusedBorderColor = ext.slateBlueDeep,
+                            unfocusedBorderColor = ext.borderWarm
                         )
                     )
                 }
 
-                // Deskripsi / Catatan
                 OutlinedTextField(
                     value = candidate.description ?: "",
                     onValueChange = { onUpdate(candidate.copy(description = it.ifBlank { null })) },
@@ -395,8 +391,8 @@ fun ScanTaskReviewCard(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = Color.White,
                         unfocusedContainerColor = Color.White,
-                        focusedBorderColor = inkColor,
-                        unfocusedBorderColor = Color(0xFFD1D1D6)
+                        focusedBorderColor = ext.slateBlueDeep,
+                        unfocusedBorderColor = ext.borderWarm
                     )
                 )
             }

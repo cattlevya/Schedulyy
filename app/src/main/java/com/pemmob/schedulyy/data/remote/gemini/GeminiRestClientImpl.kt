@@ -2,6 +2,7 @@ package com.pemmob.schedulyy.data.remote.gemini
 
 import com.pemmob.schedulyy.domain.model.GeminiConnectionResult
 import com.pemmob.schedulyy.domain.remote.GeminiClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -27,26 +28,27 @@ class GeminiRestClientImpl @Inject constructor(
             return@withContext GeminiConnectionResult.InvalidKey("API key belum diisi.")
         }
 
-        val request = Request.Builder()
-            .url("$BASE_URL/models")
-            .header(HEADER_API_KEY, trimmedKey)
-            .get()
-            .build()
-
         try {
+            val request = Request.Builder()
+                .url("$BASE_URL/models")
+                .header(HEADER_API_KEY, trimmedKey)
+                .get()
+                .build()
+
             okHttpClient.newCall(request).execute().use { response ->
                 val bodyString = response.body?.string().orEmpty()
                 when (response.code) {
                     200 -> {
-                        val parsed = try {
+                        val parsed = runCatching {
                             json.decodeFromString<GeminiModelListResponse>(bodyString)
-                        } catch (e: Exception) {
-                            GeminiModelListResponse()
-                        }
+                        }.getOrNull() ?: return@use GeminiConnectionResult.GeneralError(
+                            200,
+                            "Respon dari server bukan JSON Gemini API yang valid."
+                        )
                         val models = parsed.models
                             .filter { it.supportedGenerationMethods.contains("generateContent") }
                             .map { it.modelId }
-                            .ifEmpty { listOf("gemini-1.5-flash", "gemini-2.0-flash") }
+                            .ifEmpty { listOf("gemini-2.5-flash", "gemini-2.0-flash") }
 
                         GeminiConnectionResult.Success(
                             message = "Berhasil terhubung ke Gemini API.",
@@ -58,20 +60,28 @@ class GeminiRestClientImpl @Inject constructor(
                         GeminiConnectionResult.InvalidKey(errorMessage)
                     }
                     429 -> {
-                        GeminiConnectionResult.RateLimit("Kuota API key habis atau mencapai batas penggunaan. Coba lagi beberapa saat lagi.")
+                        GeminiConnectionResult.RateLimit("Kuota API key habis atau mencapai batas penggunaan. Coba lagi nanti.")
                     }
                     in 500..599 -> {
-                        GeminiConnectionResult.GeneralError(response.code, "Layanan Gemini sedang mengalami gangguan (${response.code}). Coba lagi nanti.")
+                        GeminiConnectionResult.GeneralError(
+                            response.code,
+                            "Layanan Gemini sedang mengalami gangguan (${response.code})."
+                        )
                     }
                     else -> {
-                        GeminiConnectionResult.GeneralError(response.code, "Terjadi kesalahan (${response.code}): ${response.message}")
+                        GeminiConnectionResult.GeneralError(
+                            response.code,
+                            "Terjadi kesalahan (${response.code}): ${response.message}"
+                        )
                     }
                 }
             }
-        } catch (e: UnknownHostException) {
-            GeminiConnectionResult.NetworkError("Tidak ada koneksi internet. Periksa koneksi data atau Wi-Fi kamu.")
-        } catch (e: SocketTimeoutException) {
-            GeminiConnectionResult.NetworkError("Koneksi timeout (waktu habis). Periksa koneksi internet kamu.")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: UnknownHostException) {
+            GeminiConnectionResult.NetworkError("Tidak ada koneksi internet. Periksa data atau Wi-Fi kamu.")
+        } catch (_: SocketTimeoutException) {
+            GeminiConnectionResult.NetworkError("Koneksi timeout. Periksa koneksi internet kamu.")
         } catch (e: IOException) {
             GeminiConnectionResult.NetworkError("Gagal terhubung: ${e.localizedMessage ?: "Kesalahan jaringan"}")
         } catch (e: Exception) {
@@ -85,13 +95,13 @@ class GeminiRestClientImpl @Inject constructor(
             return@withContext Result.failure(IllegalArgumentException("API key belum diisi."))
         }
 
-        val request = Request.Builder()
-            .url("$BASE_URL/models")
-            .header(HEADER_API_KEY, trimmedKey)
-            .get()
-            .build()
-
         try {
+            val request = Request.Builder()
+                .url("$BASE_URL/models")
+                .header(HEADER_API_KEY, trimmedKey)
+                .get()
+                .build()
+
             okHttpClient.newCall(request).execute().use { response ->
                 val bodyString = response.body?.string().orEmpty()
                 if (response.isSuccessful) {
@@ -105,6 +115,8 @@ class GeminiRestClientImpl @Inject constructor(
                     Result.failure(Exception(err))
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -120,18 +132,19 @@ class GeminiRestClientImpl @Inject constructor(
             return@withContext Result.failure(IllegalArgumentException("API key belum diisi."))
         }
 
-        val url = "$BASE_URL/models/$model:generateContent"
-        val jsonPayload = json.encodeToString(GeminiGenerateContentRequest.serializer(), request)
-        val body = jsonPayload.toRequestBody(MEDIA_TYPE_JSON)
-
-        val httpRequest = Request.Builder()
-            .url(url)
-            .header(HEADER_API_KEY, trimmedKey)
-            .header("Content-Type", "application/json")
-            .post(body)
-            .build()
-
         try {
+            val cleanModel = model.trim().removePrefix("models/").ifBlank { "gemini-2.5-flash" }
+            val url = "$BASE_URL/models/$cleanModel:generateContent"
+            val jsonPayload = json.encodeToString(GeminiGenerateContentRequest.serializer(), request)
+            val body = jsonPayload.toRequestBody(MEDIA_TYPE_JSON)
+
+            val httpRequest = Request.Builder()
+                .url(url)
+                .header(HEADER_API_KEY, trimmedKey)
+                .header("Content-Type", "application/json")
+                .post(body)
+                .build()
+
             okHttpClient.newCall(httpRequest).execute().use { response ->
                 val bodyString = response.body?.string().orEmpty()
                 if (response.isSuccessful) {
@@ -142,6 +155,8 @@ class GeminiRestClientImpl @Inject constructor(
                     Result.failure(Exception(errMsg))
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -151,7 +166,7 @@ class GeminiRestClientImpl @Inject constructor(
         return try {
             val errDto = json.decodeFromString<GeminiErrorResponse>(bodyString)
             errDto.error?.message
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
     }

@@ -23,7 +23,10 @@ import com.pemmob.schedulyy.domain.model.TaskStatus
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
-// Relation Data Classes
+// ══════════════════════════════════════════════════════════════════════════════
+// DATA CLASS RELASI (One-to-Many Relationship via Room)
+// ══════════════════════════════════════════════════════════════════════════════
+
 data class CourseWithSessions(
     @Embedded val course: CourseEntity,
     @Relation(
@@ -41,6 +44,10 @@ data class TaskWithSubTasks(
     )
     val subTasks: List<SubTaskEntity>
 )
+
+// ══════════════════════════════════════════════════════════════════════════════
+// DAO (DATA ACCESS OBJECT) INTERFACES
+// ══════════════════════════════════════════════════════════════════════════════
 
 @Dao
 interface SpaceDao {
@@ -73,6 +80,9 @@ interface SpaceDao {
 
     @Query("SELECT * FROM spaces")
     suspend fun getAllSpacesSync(): List<SpaceEntity>
+
+    @Query("DELETE FROM spaces")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -103,6 +113,9 @@ interface SemesterDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(semesters: List<SemesterEntity>): List<Long>
+
+    @Query("DELETE FROM semesters")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -128,6 +141,7 @@ interface CourseDao {
     @Query("SELECT * FROM courses WHERE id = :id")
     suspend fun getCourseById(id: Long): CourseEntity?
 
+    // Menggunakan @Transaction agar dua query dieksekusi secara atomic dan aman dari race-condition
     @Transaction
     @Query("SELECT * FROM courses")
     fun getAllCoursesWithSessions(): Flow<List<CourseWithSessions>>
@@ -138,6 +152,9 @@ interface CourseDao {
 
     @Query("SELECT * FROM courses")
     suspend fun getAllCoursesSync(): List<CourseEntity>
+
+    @Query("DELETE FROM courses")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -168,6 +185,9 @@ interface ClassSessionDao {
 
     @Query("SELECT * FROM class_sessions")
     suspend fun getAllSessionsSync(): List<ClassSessionEntity>
+
+    @Query("DELETE FROM class_sessions")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -189,6 +209,9 @@ interface DivisionDao {
 
     @Query("SELECT * FROM divisions")
     suspend fun getAllDivisionsSync(): List<DivisionEntity>
+
+    @Query("DELETE FROM divisions")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -213,6 +236,9 @@ interface ProkerDao {
 
     @Query("SELECT * FROM prokers")
     suspend fun getAllProkersSync(): List<ProkerEntity>
+
+    @Query("DELETE FROM prokers")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -240,6 +266,9 @@ interface EventDao {
 
     @Query("SELECT * FROM events")
     suspend fun getAllEventsSync(): List<EventEntity>
+
+    @Query("DELETE FROM events")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -278,6 +307,9 @@ interface TaskDao {
 
     @Query("SELECT * FROM tasks")
     suspend fun getAllTasksSync(): List<TaskEntity>
+
+    @Query("DELETE FROM tasks")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -302,6 +334,12 @@ interface SubTaskDao {
 
     @Query("SELECT * FROM subtasks")
     suspend fun getAllSubTasksSync(): List<SubTaskEntity>
+
+    @Query("DELETE FROM subtasks WHERE taskId = :taskId")
+    suspend fun deleteByTaskId(taskId: Long)
+
+    @Query("DELETE FROM subtasks")
+    suspend fun deleteAll()
 }
 
 @Dao

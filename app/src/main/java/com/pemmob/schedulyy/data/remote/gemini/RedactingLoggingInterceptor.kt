@@ -5,39 +5,44 @@ import okhttp3.Interceptor
 import okhttp3.Response
 
 class RedactingLoggingInterceptor(
-    private val isDebug: Boolean = true
+    private val isDebug: Boolean = false
 ) : Interceptor {
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val originalRequest = chain.request()
-
         if (!isDebug) {
-            // Logging HTTP mati total di mode release sesuai §8
             return chain.proceed(originalRequest)
         }
 
-        val url = originalRequest.url.toString()
-        val method = originalRequest.method
-        val headers = originalRequest.headers
+        val redactedUrl = originalRequest.url.newBuilder().apply {
+            if (originalRequest.url.queryParameter("wstoken") != null) {
+                setQueryParameter("wstoken", "[REDACTED]")
+            }
+            if (originalRequest.url.queryParameter("authtoken") != null) {
+                setQueryParameter("authtoken", "[REDACTED]")
+            }
+        }.build()
 
-        // Meredaksi header x-goog-api-key agar tidak pernah tercatat di Logcat
+        val headers = originalRequest.headers
         val safeHeaders = headers.names().associateWith { name ->
-            if (name.equals("x-goog-api-key", ignoreCase = true)) {
+            if (name.equals("x-goog-api-key", ignoreCase = true) ||
+                name.equals("authorization", ignoreCase = true)
+            ) {
                 "[REDACTED]"
             } else {
                 headers.values(name).joinToString(", ")
             }
         }
 
-        Log.d(TAG, "--> $method $url")
+        Log.d(TAG, "--> ${originalRequest.method} $redactedUrl")
         Log.d(TAG, "Headers: $safeHeaders")
 
         val response = chain.proceed(originalRequest)
-
-        Log.d(TAG, "<-- ${response.code} ${response.message} ($url)")
+        Log.d(TAG, "<-- ${response.code} ${response.message} ($redactedUrl)")
         return response
     }
 
     companion object {
-        private const val TAG = "GeminiHttp"
+        private const val TAG = "SchedulyyHttp"
     }
 }

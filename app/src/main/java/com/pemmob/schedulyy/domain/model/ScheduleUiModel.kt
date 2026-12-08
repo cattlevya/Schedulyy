@@ -24,3 +24,4 @@ data class ClassSessionUiModel(
     val conflictIndex: Int = 0,
     val totalConflicts: Int = 1
 )
+

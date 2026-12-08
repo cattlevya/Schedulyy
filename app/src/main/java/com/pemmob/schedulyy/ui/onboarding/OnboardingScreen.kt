@@ -1,5 +1,6 @@
 package com.pemmob.schedulyy.ui.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,20 +27,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CheckCircleOutline
-import androidx.compose.material.icons.outlined.FolderSpecial
-import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,346 +54,495 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pemmob.schedulyy.R
+import com.pemmob.schedulyy.domain.model.CampusPortal
+import com.pemmob.schedulyy.domain.repository.UserSettings
+import com.pemmob.schedulyy.ui.campus.CampusSyncScreen
+import com.pemmob.schedulyy.ui.components.CalendarBuddyMascot
+import com.pemmob.schedulyy.ui.components.CalendarBuddyMood
 import com.pemmob.schedulyy.ui.components.IdCard
 import com.pemmob.schedulyy.ui.components.NeoButton
-import com.pemmob.schedulyy.ui.theme.InstrumentSerif
+import com.pemmob.schedulyy.ui.theme.Pacifico
+import com.pemmob.schedulyy.ui.theme.PaperCream
 import com.pemmob.schedulyy.ui.theme.SchedulyyTheme
 
 @Composable
 fun OnboardingScreen(
-    onFinishOnboarding: (name: String, nim: String, major: String, university: String, semester: String, colorKey: String) -> Unit
+    userSettings: UserSettings = UserSettings(),
+    onFinishManual: (name: String, nim: String, major: String, university: String, semester: String, colorKey: String) -> Unit,
+    onFinishWithCampusSync: () -> Unit,
+    onFinishAndOpenScan: () -> Unit
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
-    val bgGrouped = Color(0xFFF2F2F7)
-
+    val ext = SchedulyyTheme.extendedColors
     var currentStep by remember { mutableIntStateOf(0) }
+    var activePortal by remember { mutableStateOf<CampusPortal?>(null) }
 
-    // State Input Profil untuk Step 2
-    var inputName by remember { mutableStateOf("Dimas Pratama") }
-    var inputNim by remember { mutableStateOf("2310101049") }
-    var inputMajor by remember { mutableStateOf("Informatika") }
-    var inputUniversity by remember { mutableStateOf("Universitas Nusantara") }
-    var inputSemester by remember { mutableStateOf("5") }
-    var selectedCardColorKey by remember { mutableStateOf("pastelButter") }
+    var inputName by remember { mutableStateOf(userSettings.studentName) }
+    var inputNim by remember { mutableStateOf(userSettings.nim) }
+    var inputMajor by remember { mutableStateOf(userSettings.major) }
+    var inputUniversity by remember { mutableStateOf(userSettings.university) }
+    var inputSemester by remember { mutableStateOf(userSettings.semesterName) }
+    var selectedCardColorKey by remember { mutableStateOf(userSettings.cardColorKey) }
 
-    Scaffold(
-        containerColor = bgGrouped
-    ) { innerPadding ->
+    // Refresh form inputs when Teraversa/eLDirU sync updates profile in DataStore.
+    LaunchedEffect(
+        userSettings.studentName,
+        userSettings.nim,
+        userSettings.major,
+        userSettings.university,
+        userSettings.semesterName
+    ) {
+        inputName = userSettings.studentName
+        inputNim = userSettings.nim
+        inputMajor = userSettings.major
+        inputUniversity = userSettings.university
+        inputSemester = userSettings.semesterName
+    }
+
+    if (currentStep == 3 && activePortal != null) {
+        CampusSyncScreen(
+            isOnboarding = true,
+            initialPortal = activePortal,
+            onNavigateBack = {
+                activePortal = null
+                currentStep = 1
+            },
+            onSyncComplete = {
+                activePortal = null
+                currentStep = 1
+            }
+        )
+        return
+    }
+
+    BackHandler(enabled = currentStep > 0) {
+        currentStep = (currentStep - 1).coerceAtLeast(0)
+    }
+
+    val containerColor = when (currentStep) {
+        0 -> Color(0xFF4D6F8B)
+        2 -> ext.skyPowder
+        else -> PaperCream
+    }
+
+    Scaffold(containerColor = containerColor) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .imePadding()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header: Logo/Nama & Tombol Lewati
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Schedulyy",
-                    fontFamily = InstrumentSerif,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = inkColor
-                )
-
-                if (currentStep < 2) {
-                    TextButton(onClick = { currentStep = 2 }) {
-                        Text(
-                            text = "Lewati",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = SchedulyyTheme.extendedColors.textSecondary
-                        )
+            AnimatedContent(
+                targetState = currentStep,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    if (targetState > initialState) {
+                        (slideInHorizontally { it } + fadeIn()) togetherWith
+                            (slideOutHorizontally { -it } + fadeOut())
+                    } else {
+                        (slideInHorizontally { -it } + fadeIn()) togetherWith
+                            (slideOutHorizontally { it } + fadeOut())
                     }
-                } else {
-                    Spacer(modifier = Modifier.width(48.dp))
-                }
-            }
-
-            // Step Content dengan animasi transisi
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                AnimatedContent(
-                    targetState = currentStep,
-                    transitionSpec = {
-                        if (targetState > initialState) {
-                            (slideInHorizontally { width -> width } + fadeIn()) togetherWith
-                                    (slideOutHorizontally { width -> -width } + fadeOut())
-                        } else {
-                            (slideInHorizontally { width -> -width } + fadeIn()) togetherWith
-                                    (slideOutHorizontally { width -> width } + fadeOut())
+                },
+                label = "onboarding_step"
+            ) { step ->
+                when (step) {
+                    0 -> OnboardingStepWelcome(
+                        onStartClick = { currentStep = 1 },
+                        onSkipClick = { currentStep = 2 }
+                    )
+                    1 -> OnboardingStepCampusInit(
+                        teraversaConnected = userSettings.teraversaConnected,
+                        eldiruConnected = userSettings.eldiruConnected,
+                        onPickTeraversa = {
+                            activePortal = CampusPortal.TERAVERSA
+                            currentStep = 3
+                        },
+                        onPickEldiru = {
+                            activePortal = CampusPortal.ELDIRU
+                            currentStep = 3
+                        },
+                        onPickScanSchedule = onFinishAndOpenScan,
+                        onBack = { currentStep = 0 },
+                        onNextToProfile = { currentStep = 2 }
+                    )
+                    2 -> OnboardingStepProfile(
+                        name = inputName,
+                        onNameChange = { inputName = it },
+                        nim = inputNim,
+                        onNimChange = { inputNim = it },
+                        major = inputMajor,
+                        onMajorChange = { inputMajor = it },
+                        university = inputUniversity,
+                        onUniversityChange = { inputUniversity = it },
+                        semester = inputSemester,
+                        onSemesterChange = { inputSemester = it },
+                        selectedColorKey = selectedCardColorKey,
+                        onColorChange = { selectedCardColorKey = it },
+                        onBack = { currentStep = 1 },
+                        onFinish = {
+                            if (userSettings.teraversaConnected || userSettings.eldiruConnected) {
+                                onFinishManual(
+                                    inputName.trim().ifEmpty { "Mahasiswa" },
+                                    inputNim.trim().ifEmpty { "-" },
+                                    inputMajor.trim().ifEmpty { "Informatika" },
+                                    inputUniversity.trim().ifEmpty { "Universitas Jenderal Soedirman" },
+                                    inputSemester.trim().ifEmpty { "1" },
+                                    selectedCardColorKey
+                                )
+                                onFinishWithCampusSync()
+                            } else {
+                                onFinishManual(
+                                    inputName.trim().ifEmpty { "Mahasiswa" },
+                                    inputNim.trim().ifEmpty { "2310101049" },
+                                    inputMajor.trim().ifEmpty { "Informatika" },
+                                    inputUniversity.trim().ifEmpty { "Universitas Jenderal Soedirman" },
+                                    inputSemester.trim().ifEmpty { "5" },
+                                    selectedCardColorKey
+                                )
+                            }
                         }
-                    },
-                    label = "onboarding_step"
-                ) { step ->
-                    when (step) {
-                        0 -> OnboardingStepWelcome()
-                        1 -> OnboardingStepFeatures()
-                        2 -> OnboardingStepProfile(
-                            name = inputName,
-                            onNameChange = { inputName = it },
-                            nim = inputNim,
-                            onNimChange = { inputNim = it },
-                            major = inputMajor,
-                            onMajorChange = { inputMajor = it },
-                            university = inputUniversity,
-                            onUniversityChange = { inputUniversity = it },
-                            semester = inputSemester,
-                            onSemesterChange = { inputSemester = it },
-                            selectedColorKey = selectedCardColorKey,
-                            onColorChange = { selectedCardColorKey = it }
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Indikator Titik (Progress Dots)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 24.dp)
-            ) {
-                repeat(3) { index ->
-                    val isActive = index == currentStep
-                    Box(
-                        modifier = Modifier
-                            .size(if (isActive) 24.dp else 10.dp, 10.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(
-                                if (isActive) inkColor
-                                else Color(0xFFD1D1D6)
-                            )
                     )
                 }
             }
+        }
+    }
+}
 
-            // Tombol Navigasi Bawah
+@Composable
+private fun OnboardingStepWelcome(
+    onStartClick: () -> Unit,
+    onSkipClick: () -> Unit
+) {
+    val ext = SchedulyyTheme.extendedColors
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(ext.slateBlueDeep)
+                    .clickable(onClick = onSkipClick)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = "Lewati",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PaperCream
+                )
+            }
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = 8.dp)
+        ) {
+            Text(
+                text = "Schedulyy",
+                fontFamily = Pacifico,
+                fontSize = 42.sp,
+                color = PaperCream,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Jadwal kuliah dan proker rapi di satu catatan hangat",
+                fontSize = 22.sp,
+                lineHeight = 28.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = PaperCream,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Masuk Teraversa & eLDirU di awal, pindai screenshot KRS, dan pantau tenggat tugas tanpa ribet.",
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = Color.White,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(PaperCream)
+                    .border(1.dp, ext.borderWarm, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = "Biar nggak kelewat kelas lagi!",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ext.ink
+                )
+            }
+
+            CalendarBuddyMascot(
+                mood = CalendarBuddyMood.SIAP,
+                size = 188.dp,
+                capColor = ext.skyPowder,
+                showBlush = true
+            )
+        }
+
+        NeoButton(
+            text = "Mulai Login Portal UNSOED",
+            onClick = onStartClick,
+            backgroundColor = PaperCream,
+            contentColor = ext.ink,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp)
+        )
+    }
+}
+
+@Composable
+private fun OnboardingStepCampusInit(
+    teraversaConnected: Boolean,
+    eldiruConnected: Boolean,
+    onPickTeraversa: () -> Unit,
+    onPickEldiru: () -> Unit,
+    onPickScanSchedule: () -> Unit,
+    onBack: () -> Unit,
+    onNextToProfile: () -> Unit
+) {
+    val ext = SchedulyyTheme.extendedColors
+    val connectedCount = (if (teraversaConnected) 1 else 0) + (if (eldiruConnected) 1 else 0)
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (currentStep > 0) {
-                    TextButton(onClick = { currentStep-- }) {
-                        Text(
-                            text = "Kembali",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = inkColor
-                        )
-                    }
-                } else {
-                    Spacer(modifier = Modifier.width(60.dp))
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .border(1.dp, ext.borderWarm, CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Kembali",
+                        tint = ext.ink,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
 
-                NeoButton(
-                    text = if (currentStep == 2) "Mulai Sekarang" else "Lanjut",
-                    onClick = {
-                        if (currentStep < 2) {
-                            currentStep++
-                        } else {
-                            onFinishOnboarding(
-                                inputName.trim().ifEmpty { "Mahasiswa" },
-                                inputNim.trim().ifEmpty { "0000000000" },
-                                inputMajor.trim().ifEmpty { "Program Studi" },
-                                inputUniversity.trim().ifEmpty { "Universitas" },
-                                inputSemester.trim().ifEmpty { "1" },
-                                selectedCardColorKey
-                            )
-                        }
-                    },
-                    backgroundColor = if (currentStep == 2) SchedulyyTheme.extendedColors.pastelMint else SchedulyyTheme.extendedColors.btnPeriwinkle
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ext.skyWash)
+                        .border(1.dp, ext.skyBorder, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "$connectedCount/2 Portal Siap · Langkah 2 dari 3",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ext.slateBlueDeep
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Inisiasi Teraversa & eLDirU",
+                        fontSize = 23.sp,
+                        lineHeight = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ext.ink
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Masuk sekali di awal untuk menarik nama, KTM, jadwal kuliah, dan daftar tugas aktif.",
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = ext.textSecondary
+                    )
+                }
+                CalendarBuddyMascot(
+                    mood = if (connectedCount > 0) CalendarBuddyMood.BANGGA else CalendarBuddyMood.SEMANGAT,
+                    size = 54.dp,
+                    capColor = ext.skyPowder
                 )
             }
-        }
-    }
-}
 
-@Composable
-private fun OnboardingStepWelcome() {
-    val inkColor = SchedulyyTheme.extendedColors.ink
+            PortalInitCard(
+                icon = Icons.Outlined.CalendarMonth,
+                iconBg = ext.skyWash,
+                title = "1. Login Teraversa UNSOED",
+                subtitle = "Ambil nama lengkap, NIM, prodi, semester, dan jadwal kuliah mingguan.",
+                isConnected = teraversaConnected,
+                actionLabel = if (teraversaConnected) "Tersinkron" else "Hubungkan",
+                onClick = onPickTeraversa
+            )
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        // Visual Card Ilustrasi
-        Box(
-            modifier = Modifier
-                .size(160.dp)
-                .clip(RoundedCornerShape(32.dp))
-                .background(SchedulyyTheme.extendedColors.pastelButter)
-                .border(2.dp, inkColor, RoundedCornerShape(32.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            PortalInitCard(
+                icon = Icons.Outlined.CloudSync,
+                iconBg = ext.pastelButter,
+                title = "2. Login eLDirU (KORI CAS)",
+                subtitle = "Ambil daftar mata kuliah aktif dan tugas terbaru. Bisa disinkron ulang kapan saja saat sesi habis.",
+                isConnected = eldiruConnected,
+                actionLabel = if (eldiruConnected) "Tersinkron" else "Hubungkan",
+                onClick = onPickEldiru
+            )
+
+            PortalInitCard(
+                icon = Icons.Outlined.CameraAlt,
+                iconBg = ext.paperMuted,
+                title = "Atau Pindai Screenshot KRS",
+                subtitle = "Unggah foto KRS atau chat dosen jika sedang ingin input cepat lewat gambar.",
+                isConnected = false,
+                actionLabel = "Pindai",
+                onClick = onPickScanSchedule
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White)
+                    .border(1.dp, ext.borderWarm, RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.School,
+                    imageVector = Icons.Outlined.Lock,
                     contentDescription = null,
-                    tint = inkColor,
-                    modifier = Modifier.size(56.dp)
+                    tint = ext.slateBlueDeep,
+                    modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "SCHEDULYY",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    letterSpacing = 2.sp,
-                    color = inkColor
+                    text = "Autentikasi SSO berjalan langsung di halaman resmi UNSOED.",
+                    fontSize = 12.sp,
+                    color = ext.textSecondary
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Text(
-            text = "Kelola Kuliah &\nOrganisasi Tanpa Ribet",
-            fontFamily = InstrumentSerif,
-            fontSize = 32.sp,
-            lineHeight = 36.sp,
-            fontWeight = FontWeight.Bold,
-            color = inkColor,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Text(
-            text = "Selamat datang di Schedulyy! Dirancang khusus dengan estetika neo-pastel yang rapi untuk membantumu mencatat jadwal, menyelesaikan tugas, hingga mengurus proker organisasi.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = SchedulyyTheme.extendedColors.textSecondary,
-            textAlign = TextAlign.Center,
-            lineHeight = 22.sp,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        )
-    }
-}
-
-@Composable
-private fun OnboardingStepFeatures() {
-    val inkColor = SchedulyyTheme.extendedColors.ink
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = "Fitur Andalan Kamu",
-            fontFamily = InstrumentSerif,
-            fontSize = 30.sp,
-            fontWeight = FontWeight.Bold,
-            color = inkColor,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FeatureItem(
-                icon = Icons.Outlined.CalendarMonth,
-                title = "Timeline Jadwal Cerdas",
-                description = "Lihat kelas hari ini dengan format visual iPod, deteksi bentrok, dan pengingat kelas otomatis 30 menit sebelum sesi.",
-                bgColor = SchedulyyTheme.extendedColors.pastelSky
-            )
-
-            FeatureItem(
-                icon = Icons.Outlined.CheckCircleOutline,
-                title = "Manajemen Tugas & H-1",
-                description = "Lacak deadline tugas dengan subtugas bertingkat dan pengingat pintar H-1 pukul 19:00 sebelum deadline.",
-                bgColor = SchedulyyTheme.extendedColors.pastelMint
-            )
-
-            FeatureItem(
-                icon = Icons.Outlined.FolderSpecial,
-                title = "Folder Organisasi & Proker",
-                description = "Bagi hirarki ruang untuk Himpunan, BEM, UKM, atau Panitia dengan divisi, proker, dan jadwal rapat terpadu.",
-                bgColor = SchedulyyTheme.extendedColors.pastelButter
-            )
-
-            FeatureItem(
-                icon = Icons.Outlined.AutoAwesome,
-                title = "Scan AI Screenshot",
-                description = "Foto jadwal dari SIAKAD atau pesan WA tugas, diekstrak instan menjadi agenda teratur memakai Gemini AI.",
-                bgColor = SchedulyyTheme.extendedColors.pastelPink
+            NeoButton(
+                text = if (connectedCount > 0) "Periksa Kartu Mahasiswa" else "Lanjut Isi Kartu Mahasiswa",
+                onClick = onNextToProfile,
+                backgroundColor = ext.ink,
+                contentColor = PaperCream,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
 }
 
 @Composable
-private fun FeatureItem(
+private fun PortalInitCard(
     icon: ImageVector,
+    iconBg: Color,
     title: String,
-    description: String,
-    bgColor: Color
+    subtitle: String,
+    isConnected: Boolean,
+    actionLabel: String,
+    onClick: () -> Unit
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
+    val ext = SchedulyyTheme.extendedColors
+    val cardBg = if (isConnected) ext.skyWash else Color.White
+    val border = if (isConnected) ext.skyBorder else ext.borderWarm
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White)
-            .border(1.5.dp, inkColor, RoundedCornerShape(16.dp))
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clip(RoundedCornerShape(18.dp))
+            .background(cardBg)
+            .border(1.dp, border, RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(bgColor)
-                .border(1.dp, inkColor, RoundedCornerShape(12.dp)),
+                .size(46.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(iconBg)
+                .border(1.dp, ext.borderWarm, RoundedCornerShape(13.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = icon,
+                imageVector = if (isConnected) Icons.Outlined.CheckCircle else icon,
                 contentDescription = null,
-                tint = inkColor,
-                modifier = Modifier.size(24.dp)
+                tint = if (isConnected) ext.slateBlueDeep else ext.ink,
+                modifier = Modifier.size(22.dp)
             )
         }
 
-        Spacer(modifier = Modifier.width(14.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = inkColor
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = ext.ink
             )
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = SchedulyyTheme.extendedColors.textSecondary,
-                lineHeight = 16.sp
+                text = subtitle,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = ext.textSecondary
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (isConnected) Color.White else ext.slateBlueDeep)
+                .border(1.dp, if (isConnected) ext.skyBorder else ext.slateBlueDeep, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Text(
+                text = actionLabel,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isConnected) ext.slateBlueDeep else Color.White
             )
         }
     }
@@ -407,172 +561,216 @@ private fun OnboardingStepProfile(
     semester: String,
     onSemesterChange: (String) -> Unit,
     selectedColorKey: String,
-    onColorChange: (String) -> Unit
+    onColorChange: (String) -> Unit,
+    onBack: () -> Unit,
+    onFinish: () -> Unit
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
+    val ext = SchedulyyTheme.extendedColors
     val scrollState = rememberScrollState()
 
     Column(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .verticalScroll(scrollState),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "Kartu Mahasiswa Kamu",
-            fontFamily = InstrumentSerif,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
-            color = inkColor,
-            textAlign = TextAlign.Center
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(PaperCream)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Kembali",
+                        tint = ext.ink,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Langkah 3 dari 3",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ext.ink
+                    )
+                    Text(
+                        text = "Atur kartu mahasiswamu",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ext.ink,
+                        maxLines = 2
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            CalendarBuddyMascot(
+                mood = CalendarBuddyMood.SEMANGAT,
+                size = 50.dp,
+                capColor = ext.slateBlue
+            )
+        }
 
-        Text(
-            text = "Sesuaikan kartu identitas yang akan tampil di Beranda",
-            style = MaterialTheme.typography.bodySmall,
-            color = SchedulyyTheme.extendedColors.textSecondary,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Pratinjau IdCard Realtime
         val previewBg = when (selectedColorKey) {
-            "pastelPink" -> SchedulyyTheme.extendedColors.pastelPink
-            "pastelMint" -> SchedulyyTheme.extendedColors.pastelMint
-            "pastelSky" -> SchedulyyTheme.extendedColors.pastelSky
-            "pastelButter" -> SchedulyyTheme.extendedColors.pastelButter
-            "pastelLilac" -> SchedulyyTheme.extendedColors.pastelLilac
-            else -> Color.White
+            "pastelPink" -> ext.pastelPink
+            "pastelMint" -> ext.pastelMint
+            "pastelSky" -> ext.skyWash
+            else -> PaperCream
         }
 
         IdCard(
             name = name.ifBlank { "Nama Mahasiswa" },
             semester = semester.ifBlank { "1" },
-            major = major.ifBlank { "Program Studi" },
+            major = major.ifBlank { "Informatika" },
             nim = nim.ifBlank { "NIM" },
-            university = university.ifBlank { "Universitas" },
+            university = university.ifBlank { "Universitas Jenderal Soedirman" },
             cardColor = previewBg,
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Pilihan Warna Kartu
-        val colorOptions = listOf(
-            "pastelButter" to SchedulyyTheme.extendedColors.pastelButter,
-            "pastelSky" to SchedulyyTheme.extendedColors.pastelSky,
-            "pastelMint" to SchedulyyTheme.extendedColors.pastelMint
-        )
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(PaperCream)
+                .border(1.dp, ext.borderWarm, RoundedCornerShape(22.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            colorOptions.forEach { (key, color) ->
-                val isSelected = selectedColorKey == key
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(color)
-                        .border(
-                            width = if (isSelected) 2.5.dp else 1.dp,
-                            color = inkColor,
-                            shape = CircleShape
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Detail Profil KTM",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = ext.ink
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        "pastelButter" to PaperCream,
+                        "pastelSky" to ext.skyWash,
+                        "pastelMint" to ext.pastelMint
+                    ).forEach { (key, color) ->
+                        val isSelected = selectedColorKey == key
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .border(
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = if (isSelected) ext.slateBlueDeep else ext.borderWarm,
+                                    shape = CircleShape
+                                )
+                                .clickable { onColorChange(key) }
                         )
-                        .clickable { onColorChange(key) }
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = name,
+                onValueChange = onNameChange,
+                label = { Text("Nama lengkap") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = ext.slateBlueDeep,
+                    unfocusedBorderColor = ext.borderWarm,
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White
+                )
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = nim,
+                    onValueChange = onNimChange,
+                    label = { Text("NIM") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1.3f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ext.slateBlueDeep,
+                        unfocusedBorderColor = ext.borderWarm,
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White
+                    )
+                )
+                OutlinedTextField(
+                    value = semester,
+                    onValueChange = onSemesterChange,
+                    label = { Text("Semester") },
+                    singleLine = true,
+                    modifier = Modifier.weight(0.7f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ext.slateBlueDeep,
+                        unfocusedBorderColor = ext.borderWarm,
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White
+                    )
                 )
             }
-        }
 
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Input Fields
-        OutlinedTextField(
-            value = name,
-            onValueChange = onNameChange,
-            label = { Text("Nama Lengkap") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = inkColor,
-                unfocusedBorderColor = Color(0xFFD1D1D6),
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White
-            )
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
             OutlinedTextField(
-                value = nim,
-                onValueChange = onNimChange,
-                label = { Text("NIM") },
+                value = major,
+                onValueChange = onMajorChange,
+                label = { Text("Program studi") },
                 singleLine = true,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = inkColor,
-                    unfocusedBorderColor = Color(0xFFD1D1D6),
+                    focusedBorderColor = ext.slateBlueDeep,
+                    unfocusedBorderColor = ext.borderWarm,
                     focusedContainerColor = Color.White,
                     unfocusedContainerColor = Color.White
                 )
             )
 
             OutlinedTextField(
-                value = semester,
-                onValueChange = onSemesterChange,
-                label = { Text("Semester") },
+                value = university,
+                onValueChange = onUniversityChange,
+                label = { Text("Kampus / Universitas") },
                 singleLine = true,
-                modifier = Modifier.weight(0.7f),
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = inkColor,
-                    unfocusedBorderColor = Color(0xFFD1D1D6),
+                    focusedBorderColor = ext.slateBlueDeep,
+                    unfocusedBorderColor = ext.borderWarm,
                     focusedContainerColor = Color.White,
                     unfocusedContainerColor = Color.White
                 )
             )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            NeoButton(
+                text = "Masuk ke Beranda",
+                onClick = onFinish,
+                backgroundColor = ext.ink,
+                contentColor = PaperCream,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-            value = major,
-            onValueChange = onMajorChange,
-            label = { Text("Jurusan / Program Studi") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = inkColor,
-                unfocusedBorderColor = Color(0xFFD1D1D6),
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White
-            )
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-            value = university,
-            onValueChange = onUniversityChange,
-            label = { Text("Perguruan Tinggi / Universitas") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = inkColor,
-                unfocusedBorderColor = Color(0xFFD1D1D6),
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White
-            )
-        )
     }
 }

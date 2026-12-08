@@ -57,8 +57,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-// ─── Sheet Tambah Divisi ─────────────────────────────────────────────────────
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddDivisionSheet(
@@ -184,7 +182,7 @@ fun AddDivisionSheet(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(SchedulyyTheme.extendedColors.btnPeriwinkle)
-                    .border(2.dp, inkColor, RoundedCornerShape(14.dp))
+                    .border(1.dp, SchedulyyTheme.extendedColors.borderWarm, RoundedCornerShape(14.dp))
                     .clickable { viewModel.saveDivision() }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center
@@ -201,8 +199,6 @@ fun AddDivisionSheet(
         }
     }
 }
-
-// ─── Sheet Tambah/Edit Proker ────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -502,12 +498,19 @@ fun AddProkerSheet(
                 }
             }
 
+            state.errorMessage?.let { msg ->
+                Text(
+                    text = msg,
+                    fontSize = 12.sp,
+                    color = SchedulyyTheme.extendedColors.danger
+                )
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(SchedulyyTheme.extendedColors.btnPeriwinkle)
-                    .border(2.dp, inkColor, RoundedCornerShape(14.dp))
+                    .background(SchedulyyTheme.extendedColors.slateBlueDeep)
                     .clickable { viewModel.saveProker() }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center
@@ -516,7 +519,7 @@ fun AddProkerSheet(
                     text = stringResource(R.string.sheet_save_proker),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = inkColor
+                    color = Color.White
                 )
             }
 
@@ -524,8 +527,6 @@ fun AddProkerSheet(
         }
     }
 }
-
-// ─── Sheet Tambah Kegiatan (Event) ───────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -829,13 +830,20 @@ fun AddEventSheet(
                 }
             }
 
+            state.errorMessage?.let { msg ->
+                Text(
+                    text = msg,
+                    fontSize = 12.sp,
+                    color = SchedulyyTheme.extendedColors.danger
+                )
+            }
+
             // Save Button
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(SchedulyyTheme.extendedColors.btnPeriwinkle)
-                    .border(2.dp, inkColor, RoundedCornerShape(14.dp))
+                    .background(SchedulyyTheme.extendedColors.slateBlueDeep)
                     .clickable { viewModel.saveEvent() }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center
@@ -844,7 +852,97 @@ fun AddEventSheet(
                     text = stringResource(R.string.sheet_save_event),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = inkColor
+                    color = Color.White
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddSpaceTaskSheet(
+    viewModel: SpaceDetailViewModel
+) {
+    val state by viewModel.taskSheetState.collectAsState()
+    if (!state.isVisible) return
+
+    val ext = SchedulyyTheme.extendedColors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = { viewModel.dismissAddTask() },
+        sheetState = sheetState,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 10.dp)
+                    .width(40.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(ext.borderWarm)
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Tugas Folder Baru",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = ext.ink
+                )
+                IconButton(onClick = { viewModel.dismissAddTask() }) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Tutup",
+                        tint = ext.ink
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = state.title,
+                onValueChange = { viewModel.updateTaskTitle(it) },
+                label = { Text("Judul tugas") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = ext.slateBlueDeep,
+                    unfocusedBorderColor = ext.borderWarm
+                )
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(ext.slateBlueDeep)
+                    .clickable(enabled = state.title.isNotBlank()) { viewModel.saveTask() }
+                    .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Simpan Tugas",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
                 )
             }
 

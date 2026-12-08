@@ -38,9 +38,8 @@ import androidx.compose.ui.unit.sp
 import com.pemmob.schedulyy.R
 import com.pemmob.schedulyy.domain.model.ClassSessionUiModel
 import com.pemmob.schedulyy.domain.model.ScheduleViewMode
-import com.pemmob.schedulyy.ui.theme.InstrumentSerif
 import com.pemmob.schedulyy.ui.theme.SchedulyyTheme
-import com.pemmob.schedulyy.ui.theme.SpaceMono
+import com.pemmob.schedulyy.ui.theme.getPastelColor
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -48,21 +47,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
-@Composable
-fun getPastelColor(key: String): Color {
-    val extended = SchedulyyTheme.extendedColors
-    return when (key.lowercase(Locale.ROOT)) {
-        "bubblegum", "pink" -> extended.pastelPink
-        "butter", "yellow"  -> extended.pastelButter
-        "mint", "green"     -> extended.pastelMint
-        "sky", "blue"       -> extended.pastelSky
-        "lilac", "purple"   -> extended.pastelLilac
-        "lime"              -> extended.pastelLime
-        else                -> extended.pastelSky
-    }
-}
-
-// ─── Segmented Control (Hari / Minggu) ────────────────────────────────────────
+// Segmented Control (Hari / Minggu)
 
 @Composable
 fun ScheduleSegmentedControl(
@@ -70,15 +55,14 @@ fun ScheduleSegmentedControl(
     onSelectMode: (ScheduleViewMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
-    val periwinkle = SchedulyyTheme.extendedColors.btnPeriwinkle
+    val ext = SchedulyyTheme.extendedColors
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(Color.White)
-            .border(2.dp, inkColor, RoundedCornerShape(14.dp))
+            .border(1.dp, ext.borderWarm, RoundedCornerShape(14.dp))
             .padding(4.dp)
     ) {
         Row(
@@ -93,7 +77,7 @@ fun ScheduleSegmentedControl(
             modes.forEach { (mode, title) ->
                 val isSelected = selectedMode == mode
                 val bg by animateColorAsState(
-                    targetValue = if (isSelected) periwinkle else Color.Transparent,
+                    targetValue = if (isSelected) ext.pastelButter else ext.skyWash,
                     label = "segment_bg"
                 )
 
@@ -102,11 +86,6 @@ fun ScheduleSegmentedControl(
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
                         .background(bg)
-                        .then(
-                            if (isSelected) {
-                                Modifier.border(1.5.dp, inkColor, RoundedCornerShape(10.dp))
-                            } else Modifier
-                        )
                         .clickable(role = Role.Tab) { onSelectMode(mode) }
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
@@ -114,16 +93,14 @@ fun ScheduleSegmentedControl(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = inkColor
+                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = if (isSelected) ext.ink else ext.textSecondary
                     )
                 }
             }
         }
     }
 }
-
-// ─── Date Strip (Horizontal Week Strip) ───────────────────────────────────────
 
 @Composable
 fun DateStrip(
@@ -174,60 +151,36 @@ private fun DateStripPill(
     isToday: Boolean,
     onClick: () -> Unit
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
-    val activeBg = SchedulyyTheme.extendedColors.btnPeriwinkle
-    val cobalt = SchedulyyTheme.extendedColors.tintCobalt
+    val ext = SchedulyyTheme.extendedColors
 
-    Box(
+    Column(
         modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (isSelected) ext.paperMuted else Color.Transparent)
+            .border(
+                width = if (isSelected) 1.dp else 0.dp,
+                color = if (isSelected) ext.borderWarm else Color.Transparent,
+                shape = RoundedCornerShape(14.dp)
+            )
             .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        if (isSelected) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .offset(x = 1.5.dp, y = 1.5.dp)
-                    .background(inkColor, RoundedCornerShape(12.dp))
-            )
-        }
-        Column(
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (isSelected) activeBg else Color.White)
-                .border(
-                    width = if (isSelected) 2.dp else 1.dp,
-                    color = if (isSelected) inkColor else inkColor.copy(alpha = 0.2f),
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = dayAbbr,
-                fontFamily = SpaceMono,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (isToday) cobalt else inkColor.copy(alpha = 0.7f)
-            )
-            Text(
-                text = dayNumber,
-                fontFamily = SpaceMono,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = inkColor
-            )
-            // Indikator hari ini (titik biru)
-            Box(
-                modifier = Modifier
-                    .size(4.dp)
-                    .background(if (isToday) cobalt else Color.Transparent, CircleShape)
-            )
-        }
+        Text(
+            text = dayNumber,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = ext.ink
+        )
+        Text(
+            text = dayAbbr,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isSelected || isToday) ext.slateBlueDeep else ext.textSecondary
+        )
     }
 }
-
-// ─── Session Card (Timeline & Grid) ──────────────────────────────────────────
 
 @Composable
 fun ScheduleSessionCard(
@@ -235,32 +188,35 @@ fun ScheduleSessionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
+    val ext = SchedulyyTheme.extendedColors
     val cardColor = getPastelColor(session.colorKey)
     val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    val borderColor = if (session.isConflict) ext.danger else ext.skyBorder
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(cardColor)
-            .border(1.5.dp, inkColor, RoundedCornerShape(12.dp))
+            .border(if (session.isConflict) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Top
     ) {
-        // Header bar: Waktu & SKS & Badge Bentrok
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "${session.startTime.format(timeFormatter)} – ${session.endTime.format(timeFormatter)}",
-                fontFamily = SpaceMono,
-                fontSize = 11.sp,
+                text = "${session.startTime.format(timeFormatter)} - ${session.endTime.format(timeFormatter)}",
+                fontSize = if (session.totalConflicts > 1) 10.sp else 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = inkColor.copy(alpha = 0.85f)
+                color = ext.ink.copy(alpha = 0.8f),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
 
             Row(
@@ -268,22 +224,23 @@ fun ScheduleSessionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (session.isConflict) {
-                    ConflictBadge()
+                    ConflictBadge(compact = session.totalConflicts > 1)
                 }
-                if (session.sks != null) {
+                if (session.sks != null && session.totalConflicts <= 1) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.85f))
-                            .border(1.dp, inkColor.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                            .border(1.dp, ext.borderWarm, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 1.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.schedule_sks_suffix, session.sks),
-                            fontFamily = SpaceMono,
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = inkColor
+                            color = ext.ink,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -292,31 +249,28 @@ fun ScheduleSessionCard(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Nama Matkul
         Text(
             text = session.courseName,
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            color = inkColor,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 13.5.sp,
+            color = ext.ink,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
 
-        // Info Ruang & Dosen & Kode
         val details = listOfNotNull(
             session.room?.takeIf { it.isNotBlank() },
             session.courseCode?.takeIf { it.isNotBlank() },
             session.lecturer?.takeIf { it.isNotBlank() }
-        ).joinToString(" • ")
+        ).joinToString(" · ")
 
         if (details.isNotBlank()) {
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = details,
-                fontFamily = SpaceMono,
-                fontSize = 10.sp,
-                color = inkColor.copy(alpha = 0.7f),
+                fontSize = 11.sp,
+                color = ext.textSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -325,32 +279,37 @@ fun ScheduleSessionCard(
 }
 
 @Composable
-fun ConflictBadge(modifier: Modifier = Modifier) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
-    val dangerColor = Color(0xFFFFB8B8) // Pastel Red
+fun ConflictBadge(
+    compact: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val ext = SchedulyyTheme.extendedColors
 
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(dangerColor)
-            .border(1.dp, inkColor, RoundedCornerShape(6.dp))
-            .padding(horizontal = 4.dp, vertical = 1.dp),
+            .background(ext.alertRoseBg)
+            .border(1.dp, ext.danger, RoundedCornerShape(6.dp))
+            .padding(horizontal = if (compact) 4.dp else 5.dp, vertical = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Icon(
             imageVector = Icons.Default.WarningAmber,
-            contentDescription = null,
-            tint = Color(0xFFC00010),
+            contentDescription = stringResource(R.string.schedule_conflict_badge),
+            tint = ext.danger,
             modifier = Modifier.size(10.dp)
         )
-        Text(
-            text = stringResource(R.string.schedule_conflict_badge),
-            fontFamily = SpaceMono,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            color = inkColor
-        )
+        if (!compact) {
+            Text(
+                text = stringResource(R.string.schedule_conflict_badge),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = ext.danger,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 

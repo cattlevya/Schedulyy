@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,12 +24,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,15 +47,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.pemmob.schedulyy.R
 import com.pemmob.schedulyy.domain.model.DeadlineGroup
-import com.pemmob.schedulyy.ui.theme.InstrumentSerif
+import com.pemmob.schedulyy.domain.model.TaskUiModel
+import com.pemmob.schedulyy.ui.components.CalendarBuddyMascot
+import com.pemmob.schedulyy.ui.components.CalendarBuddyMood
+import com.pemmob.schedulyy.ui.components.NeoButton
+import com.pemmob.schedulyy.ui.components.SchedulyyTopHeader
 import com.pemmob.schedulyy.ui.theme.SchedulyyTheme
 
-private val GROUP_ORDER = listOf(
+private val ACTIVE_GROUP_ORDER = listOf(
     DeadlineGroup.OVERDUE,
     DeadlineGroup.TODAY,
     DeadlineGroup.THIS_WEEK,
@@ -66,16 +72,25 @@ private val GROUP_ORDER = listOf(
 @Composable
 fun TasksScreen(
     modifier: Modifier = Modifier,
+    quickAddNonce: Int = 0,
+    onNavigateToCampusSync: () -> Unit = {},
     viewModel: TaskViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val inkColor = SchedulyyTheme.extendedColors.ink
+    val ext = SchedulyyTheme.extendedColors
     val snackbarHostState = remember { SnackbarHostState() }
     val sheetBsState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val spaceSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val undoLabel = stringResource(R.string.action_undo)
     val doneMessage = stringResource(R.string.task_marked_done)
+
+    LaunchedEffect(quickAddNonce) {
+        if (quickAddNonce > 0) {
+            viewModel.openAddSheet()
+        }
+    }
+
     LaunchedEffect(uiState.undoTask) {
         if (uiState.undoTask != null) {
             val result = snackbarHostState.showSnackbar(
@@ -91,89 +106,155 @@ fun TasksScreen(
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
-    ) { innerPadding ->
+    val allTasks = remember(uiState.groupedTasks) {
+        uiState.groupedTasks.values.flatten()
+    }
+    val doneTodayTasks = remember(allTasks) {
+        allTasks.filter { it.isDone }
+    }
+    val activeByGroup = remember(uiState.groupedTasks) {
+        uiState.groupedTasks.mapValues { (_, list) -> list.filter { !it.isDone } }
+            .filterValues { it.isNotEmpty() }
+    }
+    val hasOverdue = (activeByGroup[DeadlineGroup.OVERDUE]?.isNotEmpty() == true)
+    val completionPct = remember(allTasks) {
+        if (allTasks.isEmpty()) 0 else (doneTodayTasks.size * 100) / allTasks.size
+    }
+
+    val headerMascotMood = when {
+        hasOverdue -> CalendarBuddyMood.TELAT
+        allTasks.isNotEmpty() && doneTodayTasks.size == allTasks.size -> CalendarBuddyMood.BANGGA
+        else -> CalendarBuddyMood.SIAP
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+    ) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 136.dp)
         ) {
-            // Large Title + FAB
+            item {
+                SchedulyyTopHeader()
+            }
+
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 8.dp),
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = stringResource(R.string.nav_tasks),
-                        fontFamily = InstrumentSerif,
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = inkColor
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ext.ink
                     )
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(SchedulyyTheme.extendedColors.btnPeriwinkle)
-                            .border(2.dp, inkColor, CircleShape)
-                            .clickable { viewModel.openAddSheet() },
-                        contentAlignment = Alignment.Center
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(R.string.cd_fab_add),
-                            tint = inkColor,
-                            modifier = Modifier.size(20.dp)
+                        CalendarBuddyMascot(
+                            mood = headerMascotMood,
+                            size = 40.dp
                         )
+
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(ext.skyWash)
+                                .border(2.5.dp, ext.skyPowder, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "$completionPct%",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = ext.ink
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(ext.paperMuted)
+                                .border(1.dp, ext.borderWarm, CircleShape)
+                                .clickable { onNavigateToCampusSync() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CloudSync,
+                                contentDescription = "Sync eLDirU",
+                                tint = ext.ink,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(ext.slateBlueDeep)
+                                .clickable { viewModel.openAddSheet() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = stringResource(R.string.cd_fab_add),
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            // Search Bar
             item {
                 OutlinedTextField(
                     value = uiState.query,
                     onValueChange = { viewModel.setQuery(it) },
                     leadingIcon = {
-                        Icon(Icons.Default.Search, null, tint = inkColor.copy(0.4f), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Search, null, tint = ext.textSecondary, modifier = Modifier.size(20.dp))
                     },
                     placeholder = {
                         Text(
                             stringResource(R.string.tasks_search_placeholder),
-                            color = inkColor.copy(0.35f),
+                            color = ext.textSecondary,
                             style = MaterialTheme.typography.bodyMedium
                         )
                     },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = inkColor,
-                        unfocusedBorderColor = inkColor.copy(0.2f),
+                        focusedBorderColor = ext.slateBlueDeep,
+                        unfocusedBorderColor = ext.borderWarm,
                         focusedContainerColor = Color.White,
                         unfocusedContainerColor = Color.White,
-                        focusedTextColor = inkColor,
-                        unfocusedTextColor = inkColor
+                        focusedTextColor = ext.ink,
+                        unfocusedTextColor = ext.ink
                     )
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Space Filter Chips (horizontal scroll)
             if (uiState.spaces.isNotEmpty()) {
                 item {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         SpaceFilterChips(
@@ -183,24 +264,26 @@ fun TasksScreen(
                             onAddSpace = { viewModel.openSpaceSheet() }
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
             }
 
-            // Empty State
-            if (!uiState.isLoading && uiState.groupedTasks.isEmpty()) {
+            if (!uiState.isLoading && activeByGroup.isEmpty() && doneTodayTasks.isEmpty()) {
                 item {
                     TasksEmptyState(onAddTask = { viewModel.openAddSheet() })
                 }
             }
 
-            // Grouped task list
-            GROUP_ORDER.forEach { group ->
-                val tasks = uiState.groupedTasks[group] ?: return@forEach
+            ACTIVE_GROUP_ORDER.forEach { group ->
+                val tasks = activeByGroup[group] ?: return@forEach
                 if (tasks.isEmpty()) return@forEach
 
                 item(key = "header_${group.name}") {
-                    DeadlineGroupHeader(group = group, count = tasks.size)
+                    DeadlineGroupHeader(
+                        group = group,
+                        count = tasks.size,
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
                 }
 
                 items(items = tasks, key = { "task_${it.id}" }) { task ->
@@ -210,7 +293,7 @@ fun TasksScreen(
                         spaceName = spaceName,
                         onToggleDone = { viewModel.toggleDone(task) },
                         onClick = { viewModel.openEditSheet(task) },
-                        modifier = Modifier.padding(vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
                     )
                 }
 
@@ -219,52 +302,121 @@ fun TasksScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(24.dp)) }
+            if (doneTodayTasks.isNotEmpty()) {
+                item(key = "completed_drawer") {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    CompletedTodayCard(
+                        tasks = doneTodayTasks,
+                        spaces = uiState.spaces,
+                        onToggleDone = { viewModel.toggleDone(it) },
+                        onClickTask = { viewModel.openEditSheet(it) },
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                }
+            }
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 96.dp)
+        )
     }
 
-    // Add/Edit Task Bottom Sheet
     AddEditTaskSheet(viewModel = viewModel, sheetState = sheetBsState)
-
-    // Add Space/Folder Bottom Sheet
     AddSpaceSheet(viewModel = viewModel, sheetState = spaceSheetState)
 }
 
 @Composable
+private fun CompletedTodayCard(
+    tasks: List<TaskUiModel>,
+    spaces: List<com.pemmob.schedulyy.data.local.entity.SpaceEntity>,
+    onToggleDone: (TaskUiModel) -> Unit,
+    onClickTask: (TaskUiModel) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val ext = SchedulyyTheme.extendedColors
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(ext.skyPowder)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .size(width = 44.dp, height = 4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(ext.slateBlueDeep)
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Selesai Hari Ini (${tasks.size})",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = ext.ink
+            )
+            CalendarBuddyMascot(
+                mood = CalendarBuddyMood.BANGGA,
+                size = 38.dp,
+                capColor = ext.slateBlue
+            )
+        }
+
+        tasks.forEach { task ->
+            val spaceName = spaces.find { it.id == task.spaceId }?.name
+            TaskRowCard(
+                task = task,
+                spaceName = spaceName,
+                onToggleDone = { onToggleDone(task) },
+                onClick = { onClickTask(task) }
+            )
+        }
+    }
+}
+
+@Composable
 private fun TasksEmptyState(onAddTask: () -> Unit) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
+    val ext = SchedulyyTheme.extendedColors
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 60.dp),
+            .padding(horizontal = 28.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        CalendarBuddyMascot(
+            mood = CalendarBuddyMood.PENASARAN,
+            size = 86.dp,
+            capColor = ext.skyPowder,
+            showBlush = true
+        )
         Text(
             text = stringResource(R.string.tasks_empty_title),
-            fontFamily = InstrumentSerif,
-            fontSize = 28.sp,
-            color = inkColor
+            fontSize = 20.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = ext.ink,
+            textAlign = TextAlign.Center
         )
         Text(
             text = stringResource(R.string.tasks_empty_desc),
             style = MaterialTheme.typography.bodyMedium,
-            color = inkColor.copy(0.5f)
+            color = ext.textSecondary,
+            textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(8.dp))
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(SchedulyyTheme.extendedColors.btnPeriwinkle)
-                .border(2.dp, inkColor, RoundedCornerShape(14.dp))
-                .clickable { onAddTask() }
-                .padding(horizontal = 24.dp, vertical = 12.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.tasks_add_first),
-                fontWeight = FontWeight.SemiBold,
-                color = inkColor
-            )
-        }
+        Spacer(modifier = Modifier.height(6.dp))
+        NeoButton(
+            text = stringResource(R.string.tasks_add_first),
+            onClick = onAddTask,
+            backgroundColor = ext.slateBlueDeep
+        )
     }
 }

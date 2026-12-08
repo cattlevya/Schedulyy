@@ -43,6 +43,8 @@ import com.pemmob.schedulyy.data.local.entity.TaskEntity
 )
 @TypeConverters(Converters::class)
 abstract class SchedulyyDatabase : RoomDatabase() {
+    // Berfungsi sebagai pintu masuk (factory methods) untuk mengakses DAO masing-masing tabel.
+    // Implementasi sebenarnya akan di-generate otomatis oleh annotation processor Room (KSP).
     abstract fun spaceDao(): SpaceDao
     abstract fun semesterDao(): SemesterDao
     abstract fun courseDao(): CourseDao

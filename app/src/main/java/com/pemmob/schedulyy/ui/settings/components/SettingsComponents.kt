@@ -69,7 +69,7 @@ fun SettingsInsetGroup(
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(Color.White)
-            .border(1.5.dp, inkColor, RoundedCornerShape(20.dp))
+            .border(1.dp, SchedulyyTheme.extendedColors.borderWarm, RoundedCornerShape(20.dp))
             .padding(vertical = 4.dp),
         content = content
     )
@@ -80,6 +80,7 @@ fun SettingsRow(
     title: String,
     subtitle: String? = null,
     modifier: Modifier = Modifier,
+    titleColor: Color = SchedulyyTheme.extendedColors.ink,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null
@@ -113,7 +114,7 @@ fun SettingsRow(
                         fontWeight = FontWeight.Medium,
                         fontSize = 15.sp
                     ),
-                    color = SchedulyyTheme.extendedColors.ink
+                    color = titleColor
                 )
                 if (subtitle != null) {
                     Spacer(modifier = Modifier.height(2.dp))
@@ -140,7 +141,7 @@ fun SettingsDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(horizontal = 16.dp),
         thickness = 1.dp,
-        color = Color(0xFFE5E5EA)
+        color = Color(0xFFE4DECE)
     )
 }
 
@@ -149,15 +150,14 @@ fun PrivacyNoticeCard(
     text: String,
     modifier: Modifier = Modifier
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
-    val skyColor = SchedulyyTheme.extendedColors.pastelSky
+    val ext = SchedulyyTheme.extendedColors
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(skyColor.copy(alpha = 0.45f))
-            .border(1.5.dp, inkColor.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(ext.skyWash)
+            .border(1.dp, ext.skyBorder, RoundedCornerShape(14.dp))
             .padding(14.dp)
     ) {
         Row(
@@ -169,13 +169,13 @@ fun PrivacyNoticeCard(
                     .size(28.dp)
                     .clip(CircleShape)
                     .background(Color.White)
-                    .border(1.dp, inkColor, CircleShape),
+                    .border(1.dp, ext.skyBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Shield,
                     contentDescription = null,
-                    tint = inkColor,
+                    tint = ext.slateBlueDeep,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -186,7 +186,7 @@ fun PrivacyNoticeCard(
                     fontSize = 12.sp,
                     lineHeight = 17.sp
                 ),
-                color = inkColor.copy(alpha = 0.85f),
+                color = ext.textSecondary,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -222,7 +222,7 @@ fun NoApiKeyBottomSheet(
                     .size(60.dp)
                     .clip(CircleShape)
                     .background(butterColor)
-                    .border(2.dp, inkColor, CircleShape),
+                    .border(1.dp, SchedulyyTheme.extendedColors.borderWarm, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -260,7 +260,8 @@ fun NoApiKeyBottomSheet(
                     onOpenSettings()
                 },
                 modifier = Modifier.fillMaxWidth(),
-                backgroundColor = SchedulyyTheme.extendedColors.btnPeriwinkle
+                backgroundColor = SchedulyyTheme.extendedColors.slateBlueDeep,
+                contentColor = Color.White
             )
 
             Text(

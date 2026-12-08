@@ -47,7 +47,11 @@ import com.pemmob.schedulyy.domain.model.SpaceType
 import com.pemmob.schedulyy.ui.theme.InstrumentSerif
 import com.pemmob.schedulyy.ui.theme.SchedulyyTheme
 
-// Palet pastel yang tersedia untuk Space baru
+// Komponen Bottom Sheet untuk membuat Space (Kategori / Ruang Kerja) baru.
+// Pengguna dapat memilih tipe Space (Pribadi, Kuliah, Organisasi, Kepanitiaan, Custom),
+// memasukkan nama Space, dan memilih palet warna pastel khas tema aplikasi Schedulyy.
+
+// Daftar palet warna pastel neobrutalism yang dapat dipilih untuk memberi identitas visual pada Space baru
 private val SPACE_COLORS = listOf(
     "pastelPink"   to Color(0xFFFFB8D9),
     "pastelButter" to Color(0xFFFFE680),
@@ -63,6 +67,7 @@ fun AddSpaceSheet(
     viewModel: TaskViewModel,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 ) {
+    // Mengamati state pembuatan space dari ViewModel
     val state by viewModel.addSpaceState.collectAsState()
     if (!state.isVisible) return
 
@@ -92,7 +97,7 @@ fun AddSpaceSheet(
                 .navigationBarsPadding()
                 .imePadding()
         ) {
-            // Header
+            // Header: Judul Sheet & Tombol Tutup
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -113,7 +118,7 @@ fun AddSpaceSheet(
             HorizontalDivider(color = inkColor.copy(0.1f))
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Jenis Space (Segmented)
+            // Pemilihan Jenis / Tipe Space (PRIBADI, KULIAH, ORGANISASI, KEPANITIAAN, CUSTOM)
             SpaceSheetLabel(stringResource(R.string.sheet_space_type))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val row1 = listOf(SpaceType.PRIBADI, SpaceType.KULIAH)
@@ -129,12 +134,16 @@ fun AddSpaceSheet(
                                 SpaceType.CUSTOM      -> stringResource(R.string.space_type_custom)
                             }
                             val selected = state.type == type
-                            val bg = if (selected) SchedulyyTheme.extendedColors.btnPeriwinkle else Color(0xFFF5F5F5)
+                            val bg = if (selected) SchedulyyTheme.extendedColors.skyWash else SchedulyyTheme.extendedColors.paperMuted
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(bg)
-                                    .border(if (selected) 2.dp else 1.dp, inkColor.copy(if (selected) 1f else 0.2f), CircleShape)
+                                    .border(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) SchedulyyTheme.extendedColors.skyBorder else SchedulyyTheme.extendedColors.borderWarm,
+                                        shape = CircleShape
+                                    )
                                     .clickable { viewModel.updateSpaceType(type) }
                                     .padding(horizontal = 14.dp, vertical = 7.dp)
                             ) {
@@ -151,7 +160,7 @@ fun AddSpaceSheet(
             }
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Nama Space
+            // Input Teks: Nama Space
             SpaceSheetLabel(stringResource(R.string.sheet_space_name))
             OutlinedTextField(
                 value = state.name,
@@ -174,7 +183,7 @@ fun AddSpaceSheet(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Pilih Warna
+            // Pemilih Warna (Color Picker Palet Pastel)
             SpaceSheetLabel(stringResource(R.string.sheet_space_color))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -198,40 +207,34 @@ fun AddSpaceSheet(
             }
             Spacer(modifier = Modifier.height(28.dp))
 
-            // Tombol Simpan
             val canSave = state.name.isNotBlank()
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .padding(start = 3.dp, top = 3.dp)
-                        .background(inkColor, RoundedCornerShape(14.dp))
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (canSave) SchedulyyTheme.extendedColors.btnPeriwinkle else Color(0xFFE5E5EA),
-                            RoundedCornerShape(14.dp)
-                        )
-                        .border(2.dp, inkColor, RoundedCornerShape(14.dp))
-                        .clickable(enabled = canSave) { viewModel.saveSpace() }
-                        .padding(vertical = 14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.sheet_space_save),
-                        fontWeight = FontWeight.SemiBold,
-                        color = inkColor
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        if (canSave) SchedulyyTheme.extendedColors.slateBlueDeep
+                        else SchedulyyTheme.extendedColors.paperMuted,
+                        RoundedCornerShape(14.dp)
                     )
-                }
+                    .clickable(enabled = canSave) { viewModel.saveSpace() }
+                    .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.sheet_space_save),
+                    fontWeight = FontWeight.Bold,
+                    color = if (canSave) Color.White else SchedulyyTheme.extendedColors.textSecondary
+                )
             }
             Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
 
+/**
+ * Komponen label judul sub-bagian form AddSpace.
+ */
 @Composable
 private fun SpaceSheetLabel(text: String) {
     Text(

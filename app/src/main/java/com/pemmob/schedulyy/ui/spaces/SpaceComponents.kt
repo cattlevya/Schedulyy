@@ -56,15 +56,12 @@ import com.pemmob.schedulyy.data.local.entity.ProkerEntity
 import com.pemmob.schedulyy.domain.model.EventType
 import com.pemmob.schedulyy.domain.model.ProkerStatus
 import com.pemmob.schedulyy.domain.model.SpaceType
-import com.pemmob.schedulyy.ui.schedule.getPastelColor
-import com.pemmob.schedulyy.ui.theme.InstrumentSerif
+import com.pemmob.schedulyy.ui.theme.NunitoSans
 import com.pemmob.schedulyy.ui.theme.SchedulyyTheme
-import com.pemmob.schedulyy.ui.theme.SpaceMono
+import com.pemmob.schedulyy.ui.theme.getPastelColor
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-// ─── Tab Bar Detail Space (Ringkasan • Proker • Tugas • Jadwal) ───────────────
 
 @Composable
 fun SpaceTabBar(
@@ -72,8 +69,7 @@ fun SpaceTabBar(
     onSelectTab: (SpaceTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
-    val periwinkle = SchedulyyTheme.extendedColors.btnPeriwinkle
+    val ext = SchedulyyTheme.extendedColors
 
     val tabs = listOf(
         SpaceTab.SUMMARY to stringResource(R.string.tab_summary),
@@ -87,7 +83,7 @@ fun SpaceTabBar(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(Color.White)
-            .border(2.dp, inkColor, RoundedCornerShape(14.dp))
+            .border(1.dp, ext.borderWarm, RoundedCornerShape(14.dp))
             .padding(4.dp)
     ) {
         Row(
@@ -97,7 +93,7 @@ fun SpaceTabBar(
             tabs.forEach { (tab, title) ->
                 val isSelected = selectedTab == tab
                 val bg by animateColorAsState(
-                    targetValue = if (isSelected) periwinkle else Color.Transparent,
+                    targetValue = if (isSelected) ext.slateBlueDeep else Color.Transparent,
                     label = "tab_bg"
                 )
 
@@ -106,11 +102,6 @@ fun SpaceTabBar(
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
                         .background(bg)
-                        .then(
-                            if (isSelected) {
-                                Modifier.border(1.5.dp, inkColor, RoundedCornerShape(10.dp))
-                            } else Modifier
-                        )
                         .clickable(role = Role.Tab) { onSelectTab(tab) }
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
@@ -120,7 +111,7 @@ fun SpaceTabBar(
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = 11.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = inkColor,
+                        color = if (isSelected) Color.White else ext.ink,
                         maxLines = 1
                     )
                 }
@@ -128,8 +119,6 @@ fun SpaceTabBar(
         }
     }
 }
-
-// ─── Divisi Chip ─────────────────────────────────────────────────────────────
 
 @Composable
 fun DivisionChip(
@@ -152,7 +141,7 @@ fun DivisionChip(
             )
             .clickable { onClick() }
             .padding(horizontal = 10.dp, vertical = 5.dp)
-    ) {
+        ) {
         Text(
             text = division.name,
             style = MaterialTheme.typography.labelMedium,
@@ -162,8 +151,6 @@ fun DivisionChip(
     }
 }
 
-// ─── Proker Card ─────────────────────────────────────────────────────────────
-
 @Composable
 fun ProkerCard(
     proker: ProkerEntity,
@@ -172,120 +159,97 @@ fun ProkerCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
+    val ext = SchedulyyTheme.extendedColors
     val dateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale("id"))
 
     val (statusLabel, statusBg) = when (proker.status) {
-        ProkerStatus.RENCANA  -> stringResource(R.string.status_rencana) to SchedulyyTheme.extendedColors.pastelButter
-        ProkerStatus.BERJALAN -> stringResource(R.string.status_berjalan) to SchedulyyTheme.extendedColors.pastelSky
-        ProkerStatus.SELESAI  -> stringResource(R.string.status_selesai) to SchedulyyTheme.extendedColors.pastelLime
+        ProkerStatus.RENCANA  -> stringResource(R.string.status_rencana) to ext.pastelButter
+        ProkerStatus.BERJALAN -> stringResource(R.string.status_berjalan) to ext.pastelSky
+        ProkerStatus.SELESAI  -> stringResource(R.string.status_selesai) to ext.pastelLime
     }
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White)
+            .border(1.dp, ext.borderWarm, RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Neo shadow
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .offset(x = 2.dp, y = 2.dp)
-                .background(inkColor, RoundedCornerShape(14.dp))
-        )
-        // Kartu Utama
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.White)
-                .border(2.dp, inkColor, RoundedCornerShape(14.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Divisi Tag
-                Text(
-                    text = divisionName ?: stringResource(R.string.sheet_proker_division_none),
-                    fontFamily = SpaceMono,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = inkColor.copy(alpha = 0.6f)
-                )
-
-                // Status Badge (dapat diklik untuk toggle status)
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(statusBg)
-                        .border(1.5.dp, inkColor, RoundedCornerShape(6.dp))
-                        .clickable { onStatusClick() }
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = statusLabel,
-                        fontFamily = SpaceMono,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = inkColor
-                    )
-                }
-            }
-
-            // Nama Proker
             Text(
-                text = proker.name,
-                style = MaterialTheme.typography.titleMedium,
+                text = divisionName ?: stringResource(R.string.sheet_proker_division_none),
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = inkColor
+                color = ext.slateBlueDeep
             )
 
-            // Deskripsi (opsional)
-            proker.description?.takeIf { it.isNotBlank() }?.let { desc ->
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(statusBg)
+                    .border(1.dp, ext.borderWarm, RoundedCornerShape(8.dp))
+                    .clickable { onStatusClick() }
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
                 Text(
-                    text = desc,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = inkColor.copy(alpha = 0.7f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    text = statusLabel,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ext.ink
                 )
             }
+        }
 
-            // Tanggal Rentang
-            if (proker.startDate != null) {
-                val dateStr = if (proker.endDate != null) {
-                    "${proker.startDate.format(dateFormatter)} – ${proker.endDate.format(dateFormatter)}"
-                } else {
-                    proker.startDate.format(dateFormatter)
-                }
+        Text(
+            text = proker.name,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = ext.ink
+        )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Event,
-                        contentDescription = null,
-                        tint = inkColor.copy(alpha = 0.5f),
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Text(
-                        text = dateStr,
-                        fontFamily = SpaceMono,
-                        fontSize = 10.sp,
-                        color = inkColor.copy(alpha = 0.65f)
-                    )
-                }
+        proker.description?.takeIf { it.isNotBlank() }?.let { desc ->
+            Text(
+                text = desc,
+                style = MaterialTheme.typography.bodySmall,
+                color = ext.textSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (proker.startDate != null) {
+            val dateStr = if (proker.endDate != null) {
+                "${proker.startDate.format(dateFormatter)} - ${proker.endDate.format(dateFormatter)}"
+            } else {
+                proker.startDate.format(dateFormatter)
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Event,
+                    contentDescription = null,
+                    tint = ext.textSecondary,
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = dateStr,
+                    fontSize = 11.sp,
+                    color = ext.textSecondary
+                )
             }
         }
     }
 }
-
-// ─── Event (Kegiatan) Card ───────────────────────────────────────────────────
 
 @Composable
 fun EventRowCard(
@@ -293,7 +257,7 @@ fun EventRowCard(
     prokerName: String?,
     modifier: Modifier = Modifier
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
+    val ext = SchedulyyTheme.extendedColors
     val zone = ZoneId.systemDefault()
     val startZdt = event.start.atZone(zone)
     val endZdt = event.end?.atZone(zone)
@@ -309,102 +273,88 @@ fun EventRowCard(
     }
 
     val typeColor = when (event.type) {
-        EventType.RAPAT    -> SchedulyyTheme.extendedColors.pastelSky
-        EventType.PROKER   -> SchedulyyTheme.extendedColors.pastelMint
-        EventType.ACARA    -> SchedulyyTheme.extendedColors.pastelPink
-        EventType.DEADLINE -> SchedulyyTheme.extendedColors.pastelButter
-        EventType.LAINNYA  -> SchedulyyTheme.extendedColors.pastelLilac
+        EventType.RAPAT    -> ext.pastelSky
+        EventType.PROKER   -> ext.pastelMint
+        EventType.ACARA    -> ext.pastelPink
+        EventType.DEADLINE -> ext.pastelButter
+        EventType.LAINNYA  -> ext.pastelLilac
     }
 
-    Box(modifier = modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .offset(x = 2.dp, y = 2.dp)
-                .background(inkColor, RoundedCornerShape(12.dp))
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White)
-                .border(1.5.dp, inkColor, RoundedCornerShape(12.dp))
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White)
+            .border(1.dp, ext.borderWarm, RoundedCornerShape(16.dp))
+            .clickable {}
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(typeColor)
+                    .border(1.dp, ext.borderWarm, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
             ) {
-                // Tipe Badge
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(typeColor)
-                        .border(1.dp, inkColor, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = typeLabel,
-                        fontFamily = SpaceMono,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = inkColor
-                    )
-                }
-
-                // Waktu Jam
-                val timeStr = if (endZdt != null) {
-                    "${startZdt.format(dateFmt)}, ${startZdt.format(timeFmt)} – ${endZdt.format(timeFmt)}"
-                } else {
-                    "${startZdt.format(dateFmt)}, ${startZdt.format(timeFmt)}"
-                }
                 Text(
-                    text = timeStr,
-                    fontFamily = SpaceMono,
+                    text = typeLabel,
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = inkColor.copy(alpha = 0.7f)
+                    fontWeight = FontWeight.Bold,
+                    color = ext.ink
                 )
             }
 
+            val timeStr = if (endZdt != null) {
+                "${startZdt.format(dateFmt)}, ${startZdt.format(timeFmt)} - ${endZdt.format(timeFmt)}"
+            } else {
+                "${startZdt.format(dateFmt)}, ${startZdt.format(timeFmt)}"
+            }
             Text(
-                text = event.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = inkColor
+                text = timeStr,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = ext.textSecondary
             )
+        }
 
-            // Info Lokasi & Proker
-            val metaList = listOfNotNull(
-                event.location?.takeIf { it.isNotBlank() },
-                prokerName?.takeIf { it.isNotBlank() }
-            )
-            if (metaList.isNotEmpty()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.LocationOn,
-                        contentDescription = null,
-                        tint = inkColor.copy(alpha = 0.5f),
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Text(
-                        text = metaList.joinToString(" • "),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontSize = 11.sp,
-                        color = inkColor.copy(alpha = 0.65f)
-                    )
-                }
+        Text(
+            text = event.title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = ext.ink
+        )
+
+        val metaList = listOfNotNull(
+            event.location?.takeIf { it.isNotBlank() },
+            prokerName?.takeIf { it.isNotBlank() }
+        )
+        if (metaList.isNotEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.LocationOn,
+                    contentDescription = null,
+                    tint = ext.textSecondary,
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = metaList.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 11.sp,
+                    color = ext.textSecondary
+                )
             }
         }
     }
 }
-
-// ─── Sheet Buat Space / Folder Baru dengan Template ──────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -417,6 +367,7 @@ fun CreateSpaceSheet(
 
     val inkColor = SchedulyyTheme.extendedColors.ink
 
+    // Pilihan template organisasi siap pakai
     val templates = listOf(
         "HIMPUNAN" to stringResource(R.string.template_himpunan),
         "KEPANITIAAN" to stringResource(R.string.template_kepanitiaan),
@@ -424,6 +375,7 @@ fun CreateSpaceSheet(
         "KOSONG" to stringResource(R.string.template_kosong)
     )
 
+    // Pilihan tipe kategori
     val types = listOf(
         SpaceType.ORGANISASI to stringResource(R.string.space_type_organisasi),
         SpaceType.KEPANITIAAN to stringResource(R.string.space_type_kepanitiaan),
@@ -431,6 +383,7 @@ fun CreateSpaceSheet(
         SpaceType.CUSTOM to stringResource(R.string.space_type_custom)
     )
 
+    // Palet warna pastel yang tersedia
     val pastelColors = listOf(
         "mint" to SchedulyyTheme.extendedColors.pastelMint,
         "sky" to SchedulyyTheme.extendedColors.pastelSky,
@@ -461,11 +414,11 @@ fun CreateSpaceSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
-                .imePadding(),
+                .navigationBarsPadding() // Mencegah konten tertutup bar navigasi sistem Android
+                .imePadding(),           // Menyesuaikan posisi konten ke atas saat keyboard virtual HP terbuka
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header
+            // Header Form
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -473,7 +426,7 @@ fun CreateSpaceSheet(
             ) {
                 Text(
                     text = stringResource(R.string.sheet_add_space),
-                    fontFamily = InstrumentSerif,
+                    fontFamily = NunitoSans,
                     fontSize = 26.sp,
                     color = inkColor
                 )
@@ -486,7 +439,7 @@ fun CreateSpaceSheet(
                 }
             }
 
-            // Error
+            // Pesan Error Validasi (misal jika nama kosong)
             state.errorMessage?.let { error ->
                 Box(
                     modifier = Modifier
@@ -505,11 +458,11 @@ fun CreateSpaceSheet(
                 }
             }
 
-            // Nama Folder
+            // Input Teks Nama Folder/Space
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = stringResource(R.string.sheet_space_name),
-                    fontFamily = SpaceMono,
+                    fontFamily = NunitoSans,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = inkColor.copy(alpha = 0.6f)
@@ -535,11 +488,11 @@ fun CreateSpaceSheet(
                 )
             }
 
-            // Jenis Space
+            // Pilihan Jenis Space (Organisasi, Kepanitiaan, Kuliah, Custom)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = stringResource(R.string.sheet_space_type),
-                    fontFamily = SpaceMono,
+                    fontFamily = NunitoSans,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = inkColor.copy(alpha = 0.6f)
@@ -578,11 +531,11 @@ fun CreateSpaceSheet(
                 }
             }
 
-            // Template Organisasi (§4.1)
+            // Pilihan Template Organisasi (Otomatis membuat divisi bawaan)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = stringResource(R.string.template_label),
-                    fontFamily = SpaceMono,
+                    fontFamily = NunitoSans,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = inkColor.copy(alpha = 0.6f)
@@ -621,11 +574,11 @@ fun CreateSpaceSheet(
                 }
             }
 
-            // Pilihan Warna
+            // Pilihan Palet Warna Pastel
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = stringResource(R.string.sheet_space_color),
-                    fontFamily = SpaceMono,
+                    fontFamily = NunitoSans,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = inkColor.copy(alpha = 0.6f)
@@ -651,13 +604,13 @@ fun CreateSpaceSheet(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Save Button
+            // Tombol Simpan Folder Baru
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(SchedulyyTheme.extendedColors.btnPeriwinkle)
-                    .border(2.dp, inkColor, RoundedCornerShape(14.dp))
+                    .border(1.dp, SchedulyyTheme.extendedColors.borderWarm, RoundedCornerShape(14.dp))
                     .clickable { viewModel.saveSpace() }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center
@@ -674,3 +627,4 @@ fun CreateSpaceSheet(
         }
     }
 }
+

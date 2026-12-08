@@ -13,13 +13,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.CheckCircleOutline
+import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -37,7 +36,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pemmob.schedulyy.ui.theme.InstrumentSerif
+import com.pemmob.schedulyy.ui.components.CalendarBuddyMascot
+import com.pemmob.schedulyy.ui.components.CalendarBuddyMood
+import com.pemmob.schedulyy.ui.theme.PaperCream
 import com.pemmob.schedulyy.ui.theme.SchedulyyTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,78 +46,104 @@ import com.pemmob.schedulyy.ui.theme.SchedulyyTheme
 fun QuickActionSheet(
     sheetState: SheetState = rememberModalBottomSheetState(),
     onDismiss: () -> Unit,
+    onCampusSyncClick: () -> Unit = {},
     onScanClick: () -> Unit,
     onAddTaskClick: () -> Unit,
     onAddCourseClick: () -> Unit,
     onAddEventClick: () -> Unit
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
+    val ext = SchedulyyTheme.extendedColors
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        containerColor = Color.White
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+        containerColor = PaperCream
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-                .padding(bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 20.dp, vertical = 6.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = "Tambah Cepat",
-                fontFamily = InstrumentSerif,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = inkColor,
-                modifier = Modifier.padding(bottom = 4.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Tambah ke Schedulyy",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ext.ink
+                    )
+                    Text(
+                        text = "Pilih cara cepat mengisi agenda kuliah dan tugas",
+                        fontSize = 12.sp,
+                        color = ext.textSecondary
+                    )
+                }
+                CalendarBuddyMascot(
+                    mood = CalendarBuddyMood.BANGGA,
+                    size = 40.dp,
+                    capColor = ext.skyPowder
+                )
+            }
+
+            QuickActionItem(
+                icon = Icons.Outlined.CloudSync,
+                iconBg = ext.skyWash,
+                title = "Sinkronkan eLDirU / Teraversa",
+                subtitle = "Tarik jadwal kuliah dan deadline tugas langsung dari portal UNSOED",
+                badge = "Portal Kampus",
+                onClick = {
+                    onDismiss()
+                    onCampusSyncClick()
+                }
             )
 
-            // 1. Pindai Screenshot dengan Gemini AI (Fitur Utama)
             QuickActionItem(
                 icon = Icons.Outlined.CameraAlt,
-                iconBg = SchedulyyTheme.extendedColors.btnPeriwinkle,
-                title = "Pindai Jadwal & Tugas",
-                subtitle = "Ekstrak otomatis dari screenshot SIAKAD, WA, atau LMS",
-                badge = "Gemini AI",
+                iconBg = ext.pastelButter,
+                title = "Pindai Screenshot Jadwal",
+                subtitle = "Ekstrak otomatis dari foto KRS, SIAKAD, atau pengumuman WA",
                 onClick = {
                     onDismiss()
                     onScanClick()
                 }
             )
 
-            // 2. Tugas Baru
             QuickActionItem(
                 icon = Icons.Outlined.CheckCircleOutline,
-                iconBg = SchedulyyTheme.extendedColors.pastelMint,
+                iconBg = ext.pastelMint,
                 title = "Tugas Baru",
-                subtitle = "Catat tugas kuliah atau kepanitiaan baru",
+                subtitle = "Catat deadline kuliah atau kepanitiaan",
                 onClick = {
                     onDismiss()
                     onAddTaskClick()
                 }
             )
 
-            // 3. Sesi Kelas Baru
             QuickActionItem(
                 icon = Icons.Outlined.CalendarMonth,
-                iconBg = SchedulyyTheme.extendedColors.pastelButter,
-                title = "Jadwal Kelas / Matkul",
-                subtitle = "Input jadwal kuliah mingguan manual",
+                iconBg = ext.paperMuted,
+                title = "Sesi Kuliah Baru",
+                subtitle = "Tambah jadwal mata kuliah mingguan manual",
                 onClick = {
                     onDismiss()
                     onAddCourseClick()
                 }
             )
 
-            // 4. Kegiatan Organisasi
             QuickActionItem(
                 icon = Icons.Outlined.Groups,
-                iconBg = SchedulyyTheme.extendedColors.pastelSky,
-                title = "Kegiatan & Rapat",
-                subtitle = "Jadwalkan rapat atau proker kepanitiaan",
+                iconBg = Color.White,
+                title = "Agenda Kegiatan",
+                subtitle = "Jadwalkan rapat atau proker organisasi",
                 onClick = {
                     onDismiss()
                     onAddEventClick()
@@ -135,35 +162,35 @@ private fun QuickActionItem(
     badge: String? = null,
     onClick: () -> Unit
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
+    val ext = SchedulyyTheme.extendedColors
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFFF9F9FB))
-            .border(1.5.dp, inkColor, RoundedCornerShape(16.dp))
+            .background(Color.White)
+            .border(1.dp, ext.borderWarm, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(46.dp)
-                .clip(CircleShape)
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(iconBg)
-                .border(1.5.dp, inkColor, CircleShape),
+                .border(1.dp, ext.borderWarm, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = inkColor,
-                modifier = Modifier.size(24.dp)
+                tint = ext.ink,
+                modifier = Modifier.size(22.dp)
             )
         }
 
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Row(
@@ -174,18 +201,19 @@ private fun QuickActionItem(
                     text = title,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        fontSize = 14.5.sp
                     ),
-                    color = inkColor
+                    color = ext.ink,
+                    modifier = Modifier.weight(1f)
                 )
 
                 if (badge != null) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(SchedulyyTheme.extendedColors.pastelLilac)
-                            .border(1.dp, inkColor, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .background(ext.skyWash)
+                            .border(1.dp, ext.skyBorder, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
                             text = badge,
@@ -193,7 +221,9 @@ private fun QuickActionItem(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp
                             ),
-                            color = inkColor
+                            color = ext.slateBlueDeep,
+                            softWrap = false,
+                            maxLines = 1
                         )
                     }
                 }
@@ -207,7 +237,7 @@ private fun QuickActionItem(
                     fontSize = 12.sp,
                     lineHeight = 16.sp
                 ),
-                color = SchedulyyTheme.extendedColors.textSecondary
+                color = ext.textSecondary
             )
         }
     }

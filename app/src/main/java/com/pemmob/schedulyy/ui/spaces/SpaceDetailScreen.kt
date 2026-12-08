@@ -6,9 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,12 +44,13 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.pemmob.schedulyy.R
 import com.pemmob.schedulyy.domain.model.ProkerStatus
+import com.pemmob.schedulyy.ui.components.CalendarBuddyMascot
+import com.pemmob.schedulyy.ui.components.CalendarBuddyMood
 import com.pemmob.schedulyy.ui.components.FolderCard
-import com.pemmob.schedulyy.ui.schedule.getPastelColor
-import com.pemmob.schedulyy.ui.tasks.TaskRowCard
-import com.pemmob.schedulyy.ui.theme.InstrumentSerif
+import com.pemmob.schedulyy.ui.components.WavyDivider
+import com.pemmob.schedulyy.ui.theme.PaperCream
 import com.pemmob.schedulyy.ui.theme.SchedulyyTheme
-import com.pemmob.schedulyy.ui.theme.SpaceMono
+import com.pemmob.schedulyy.ui.theme.getPastelColor
 
 @Composable
 fun SpaceDetailScreen(
@@ -56,63 +60,126 @@ fun SpaceDetailScreen(
     viewModel: SpaceDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val space = uiState.space ?: return
-    val inkColor = SchedulyyTheme.extendedColors.ink
+    val ext = SchedulyyTheme.extendedColors
+    val inkColor = ext.ink
+    val space = uiState.space
+
+    if (space == null) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .background(PaperCream)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            IconButton(
+                onClick = onNavigateBack,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(1.dp, ext.borderWarm, CircleShape)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Kembali",
+                    tint = inkColor,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (uiState.isLoading) "Memuat detail folder..." else "Folder tidak ditemukan.",
+                    fontSize = 14.sp,
+                    color = ext.textSecondary
+                )
+            }
+        }
+        return
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = PaperCream,
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0)
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
-            // Header Bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 8.dp),
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .border(1.dp, ext.borderWarm, CircleShape)
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
-                            tint = inkColor
+                            contentDescription = "Kembali",
+                            tint = inkColor,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                    Column {
+                    Text(
+                        text = space.name,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = inkColor
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ext.skyWash)
+                            .border(1.dp, ext.skyBorder, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
                         Text(
-                            text = space.name,
-                            fontFamily = InstrumentSerif,
-                            fontSize = 32.sp,
-                            lineHeight = 34.sp,
+                            text = space.type.name.lowercase().replaceFirstChar { it.uppercase() },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
                             color = inkColor
-                        )
-                        Text(
-                            text = space.type.name,
-                            fontFamily = SpaceMono,
-                            fontSize = 10.sp,
-                            color = inkColor.copy(alpha = 0.6f)
                         )
                     }
                 }
+
+                CalendarBuddyMascot(
+                    mood = CalendarBuddyMood.BANGGA,
+                    size = 38.dp,
+                    capColor = ext.skyPowder
+                )
             }
 
-            // Tab Bar: Ringkasan • Proker • Tugas • Jadwal
-            SpaceTabBar(
-                selectedTab = uiState.selectedTab,
-                onSelectTab = { viewModel.selectTab(it) }
-            )
+            WavyDivider(color = ext.borderWarm)
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+            ) {
+                SpaceTabBar(
+                    selectedTab = uiState.selectedTab,
+                    onSelectTab = { viewModel.selectTab(it) }
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
 
             // Tab Contents
             when (uiState.selectedTab) {
@@ -147,17 +214,18 @@ fun SpaceDetailScreen(
                     )
                 }
             }
+            }
         }
 
         // Mount Sheets
         AddDivisionSheet(viewModel = viewModel)
         AddProkerSheet(viewModel = viewModel)
+        AddSpaceTaskSheet(viewModel = viewModel)
         AddEventSheet(viewModel = viewModel)
     }
 }
 
-// ─── 1. Ringkasan Tab ─────────────────────────────────────────────────────────
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SummaryTabContent(
     uiState: SpaceDetailUiState,
@@ -182,8 +250,8 @@ private fun SummaryTabContent(
                 ) {
                     Text(
                         text = stringResource(R.string.division_title),
-                        fontFamily = InstrumentSerif,
-                        fontSize = 22.sp,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         color = inkColor
                     )
                     Text(
@@ -196,9 +264,10 @@ private fun SummaryTabContent(
                 }
 
                 if (uiState.divisions.isNotEmpty()) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         uiState.divisions.forEach { div ->
                             DivisionChip(division = div)
@@ -208,7 +277,7 @@ private fun SummaryTabContent(
                     Text(
                         text = "Belum ada divisi.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = inkColor.copy(alpha = 0.5f)
+                        color = SchedulyyTheme.extendedColors.textSecondary
                     )
                 }
             }
@@ -224,8 +293,8 @@ private fun SummaryTabContent(
                 ) {
                     Text(
                         text = stringResource(R.string.subfolder_title),
-                        fontFamily = InstrumentSerif,
-                        fontSize = 22.sp,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         color = inkColor
                     )
                 }
@@ -245,7 +314,7 @@ private fun SummaryTabContent(
                     Text(
                         text = "Belum ada kepanitiaan atau sub-folder.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = inkColor.copy(alpha = 0.5f)
+                        color = SchedulyyTheme.extendedColors.textSecondary
                     )
                 }
             }
@@ -287,41 +356,29 @@ private fun StatCard(
     bgColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val inkColor = SchedulyyTheme.extendedColors.ink
-    Box(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .offset(x = 2.dp, y = 2.dp)
-                .background(inkColor, RoundedCornerShape(12.dp))
+    val ext = SchedulyyTheme.extendedColors
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(bgColor)
+            .border(1.dp, ext.borderWarm, RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = value,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = ext.ink
         )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(bgColor)
-                .border(1.5.dp, inkColor, RoundedCornerShape(12.dp))
-                .padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = value,
-                fontFamily = SpaceMono,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = inkColor
-            )
-            Text(
-                text = title,
-                fontFamily = SpaceMono,
-                fontSize = 10.sp,
-                color = inkColor.copy(alpha = 0.7f)
-            )
-        }
+        Text(
+            text = title,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = ext.textSecondary
+        )
     }
 }
-
-// ─── 2. Proker Tab ───────────────────────────────────────────────────────────
 
 @Composable
 private fun ProkerTabContent(
@@ -351,20 +408,24 @@ private fun ProkerTabContent(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val isAll = uiState.selectedProkerStatusFilter == null
+                    val ext = SchedulyyTheme.extendedColors
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isAll) SchedulyyTheme.extendedColors.btnPeriwinkle else Color.White)
-                            .border(1.dp, inkColor.copy(0.3f), RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isAll) ext.ink else ext.paperMuted)
+                            .border(
+                                width = if (isAll) 0.dp else 1.dp,
+                                color = if (isAll) Color.Transparent else ext.borderWarm,
+                                shape = RoundedCornerShape(10.dp)
+                            )
                             .clickable { onStatusFilter(null) }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.filter_all),
-                            fontFamily = SpaceMono,
-                            fontSize = 10.sp,
-                            fontWeight = if (isAll) FontWeight.Bold else FontWeight.Normal,
-                            color = inkColor
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isAll) PaperCream else ext.ink
                         )
                     }
 
@@ -376,37 +437,38 @@ private fun ProkerTabContent(
                         val isSelected = uiState.selectedProkerStatusFilter == st
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (isSelected) SchedulyyTheme.extendedColors.btnPeriwinkle else Color.White)
-                                .border(1.dp, inkColor.copy(0.3f), RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isSelected) ext.ink else ext.paperMuted)
+                                .border(
+                                    width = if (isSelected) 0.dp else 1.dp,
+                                    color = if (isSelected) Color.Transparent else ext.borderWarm,
+                                    shape = RoundedCornerShape(10.dp)
+                                )
                                 .clickable { onStatusFilter(st) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(
                                 text = label,
-                                fontFamily = SpaceMono,
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = inkColor
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) PaperCream else ext.ink
                             )
                         }
                     }
                 }
 
-                // Add Proker Button
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(SchedulyyTheme.extendedColors.btnPeriwinkle)
-                        .border(1.5.dp, inkColor, RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(SchedulyyTheme.extendedColors.slateBlueDeep)
                         .clickable { onAddProker() }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
                         text = "+ Proker",
-                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = inkColor
+                        color = Color.White
                     )
                 }
             }
@@ -434,15 +496,13 @@ private fun ProkerTabContent(
                     Text(
                         text = stringResource(R.string.proker_empty),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = inkColor.copy(alpha = 0.5f)
+                        color = SchedulyyTheme.extendedColors.textSecondary
                     )
                 }
             }
         }
     }
 }
-
-// ─── 3. Tugas Tab ────────────────────────────────────────────────────────────
 
 @Composable
 private fun TasksTabContent(
@@ -465,17 +525,17 @@ private fun TasksTabContent(
             ) {
                 Text(
                     text = "${uiState.tasks.size} Tugas",
-                    fontFamily = SpaceMono,
-                    fontSize = 11.sp,
-                    color = inkColor.copy(alpha = 0.6f)
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = SchedulyyTheme.extendedColors.textSecondary
                 )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(SchedulyyTheme.extendedColors.btnPeriwinkle)
-                        .border(1.5.dp, inkColor, RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(SchedulyyTheme.extendedColors.skyWash)
+                        .border(1.dp, SchedulyyTheme.extendedColors.skyBorder, RoundedCornerShape(10.dp))
                         .clickable { onAddTask() }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
                         text = "+ Tugas",
@@ -495,7 +555,7 @@ private fun TasksTabContent(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color.White)
-                        .border(1.5.dp, inkColor, RoundedCornerShape(12.dp))
+                        .border(1.dp, SchedulyyTheme.extendedColors.borderWarm, RoundedCornerShape(12.dp))
                         .padding(12.dp)
                 ) {
                     Row(
@@ -513,9 +573,9 @@ private fun TasksTabContent(
                             if (proker != null) {
                                 Text(
                                     text = proker.name,
-                                    fontFamily = SpaceMono,
-                                    fontSize = 10.sp,
-                                    color = SchedulyyTheme.extendedColors.tintCobalt
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SchedulyyTheme.extendedColors.slateBlueDeep
                                 )
                             }
                         }
@@ -540,15 +600,13 @@ private fun TasksTabContent(
                     Text(
                         text = "Belum ada tugas di folder ini.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = inkColor.copy(alpha = 0.5f)
+                        color = SchedulyyTheme.extendedColors.textSecondary
                     )
                 }
             }
         }
     }
 }
-
-// ─── 4. Jadwal (Kegiatan) Tab ────────────────────────────────────────────────
 
 @Composable
 private fun ScheduleTabContent(
@@ -570,17 +628,17 @@ private fun ScheduleTabContent(
             ) {
                 Text(
                     text = "${uiState.events.size} Agenda Kegiatan",
-                    fontFamily = SpaceMono,
-                    fontSize = 11.sp,
-                    color = inkColor.copy(alpha = 0.6f)
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = SchedulyyTheme.extendedColors.textSecondary
                 )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(SchedulyyTheme.extendedColors.btnPeriwinkle)
-                        .border(1.5.dp, inkColor, RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(SchedulyyTheme.extendedColors.skyWash)
+                        .border(1.dp, SchedulyyTheme.extendedColors.skyBorder, RoundedCornerShape(10.dp))
                         .clickable { onAddEvent() }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
                         text = "+ Kegiatan",
@@ -611,7 +669,7 @@ private fun ScheduleTabContent(
                     Text(
                         text = stringResource(R.string.event_empty),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = inkColor.copy(alpha = 0.5f)
+                        color = SchedulyyTheme.extendedColors.textSecondary
                     )
                 }
             }

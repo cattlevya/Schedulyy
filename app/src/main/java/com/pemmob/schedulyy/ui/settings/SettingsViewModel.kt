@@ -15,6 +15,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/**
+ * [Sealed Interface: TestConnectionUiState]
+ * Pola status tertutup (finite state machine) untuk merepresentasikan
+ * status proses pengujian API Key Gemini:
+ * - Idle: Belum ada pengujian yang berjalan
+ * - Loading: Permintaan HTTP sedang dikirim ke server Google Gemini
+ * - Success: API Key valid dan koneksi berhasil, membawa pesan sukses
+ * - Error: API Key invalid, kuota habis, atau kendala jaringan, membawa pesan error
+ */
 sealed interface TestConnectionUiState {
     data object Idle : TestConnectionUiState
     data object Loading : TestConnectionUiState
@@ -27,7 +36,7 @@ data class SettingsUiState(
     val inputApiKey: String = "",
     val isApiKeyVisible: Boolean = false,
     val testConnectionState: TestConnectionUiState = TestConnectionUiState.Idle,
-    val availableModels: List<String> = listOf("gemini-1.5-flash", "gemini-2.0-flash", "gemini-2.5-flash"),
+    val availableModels: List<String> = listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"),
     val isCustomModelMode: Boolean = false,
     val customModelInput: String = "",
     val showClearDataDialog: Boolean = false,
@@ -41,16 +50,15 @@ class SettingsViewModel @Inject constructor(
     private val reminderScheduler: com.pemmob.schedulyy.data.notification.ReminderScheduler,
     private val dataBackupManager: com.pemmob.schedulyy.data.backup.DataBackupManager
 ) : ViewModel() {
-
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
-
     init {
+        // Meluncurkan Coroutine di thread ViewModel untuk mengamati stream preferensi pengguna secara realtime
         viewModelScope.launch {
             settingsRepository.getUserSettings().collect { settings ->
                 _uiState.value = _uiState.value.copy(
                     userSettings = settings,
-                    // Jika model yang disimpan tidak ada di list default, set custom mode
+                    // Jika model yang disimpan pengguna tidak ada di list default, aktifkan custom mode
                     isCustomModelMode = settings.selectedModel !in _uiState.value.availableModels,
                     customModelInput = if (settings.selectedModel !in _uiState.value.availableModels) settings.selectedModel else ""
                 )
@@ -76,6 +84,7 @@ class SettingsViewModel @Inject constructor(
         if (key.isBlank()) return
         viewModelScope.launch {
             settingsRepository.saveApiKey(key)
+            // Mengosongkan field input setelah berhasil disimpan demi keamanan
             _uiState.value = _uiState.value.copy(
                 inputApiKey = "",
                 isApiKeyVisible = false,
@@ -98,6 +107,7 @@ class SettingsViewModel @Inject constructor(
 
     fun testConnection() {
         viewModelScope.launch {
+            // Ubah state menjadi Loading agar UI menampilkan progress indicator / spinner
             _uiState.value = _uiState.value.copy(testConnectionState = TestConnectionUiState.Loading)
             val key = if (_uiState.value.inputApiKey.isNotBlank()) {
                 _uiState.value.inputApiKey.trim()
@@ -105,6 +115,7 @@ class SettingsViewModel @Inject constructor(
                 settingsRepository.getDecryptedApiKey()
             }
 
+            // Validasi apakah string key kosong
             if (key.isBlank()) {
                 _uiState.value = _uiState.value.copy(
                     testConnectionState = TestConnectionUiState.Error("API key belum dimasukkan")
@@ -112,9 +123,10 @@ class SettingsViewModel @Inject constructor(
                 return@launch
             }
 
+            // Memanggil geminiClient dan melakukan pattern matching (when expression) pada hasilnya
             when (val result = geminiClient.testConnection(key)) {
                 is GeminiConnectionResult.Success -> {
-                    // Update daftar model yang berhasil didapatkan
+                    // Jika sukses, gabungkan model yang tersedia dan hindari duplikasi dengan .distinct()
                     val updatedModels = (result.availableModels + _uiState.value.availableModels).distinct()
                     _uiState.value = _uiState.value.copy(
                         testConnectionState = TestConnectionUiState.Success(result.message),
@@ -206,6 +218,15 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun disconnectCampusPortal() {
+        viewModelScope.launch {
+            settingsRepository.disconnectCampusPortal()
+            _uiState.value = _uiState.value.copy(
+                infoMessage = "Koneksi portal kampus telah diputus"
+            )
+        }
+    }
+
     fun setShowClearDataDialog(show: Boolean) {
         _uiState.value = _uiState.value.copy(showClearDataDialog = show)
     }
@@ -231,6 +252,7 @@ class SettingsViewModel @Inject constructor(
             val result = dataBackupManager.restoreFromJson(jsonString)
             result.fold(
                 onSuccess = { count ->
+                    // Jadwalkan ulang seluruh alarm untuk jadwal/tugas yang baru saja dipulihkan
                     reminderScheduler.scheduleAll()
                     _uiState.value = _uiState.value.copy(infoMessage = "Berhasil memulihkan $count data")
                     onResult(true, "Berhasil memulihkan $count data")

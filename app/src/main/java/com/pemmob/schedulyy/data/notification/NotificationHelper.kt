@@ -11,8 +11,15 @@ import androidx.core.app.NotificationManagerCompat
 import com.pemmob.schedulyy.MainActivity
 import com.pemmob.schedulyy.R
 
+/**
+ * [Object: NotificationHelper]
+ * Objek helper untuk mengelola pembuatan Notification Channel (Android 8.0 Oreo+)
+ * dan perakitan (builder) notifikasi push untuk tiga kategori kegiatan:
+ * 1. CHANNEL_TASKS: Notifikasi batas waktu pengumpulan tugas kuliah & proker.
+ * 2. CHANNEL_SCHEDULE: Notifikasi sebelum sesi perkuliahan dimulai.
+ * 3. CHANNEL_EVENTS: Notifikasi agenda rapat & kepanitiaan organisasi.
+ */
 object NotificationHelper {
-
     const val CHANNEL_TASKS = "channel_tasks"
     const val CHANNEL_SCHEDULE = "channel_schedule"
     const val CHANNEL_EVENTS = "channel_events"
@@ -21,7 +28,6 @@ object NotificationHelper {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-            // 1. Channel Deadline Tugas
             val tasksChannel = NotificationChannel(
                 CHANNEL_TASKS,
                 "Deadline Tugas",
@@ -32,7 +38,6 @@ object NotificationHelper {
                 setShowBadge(true)
             }
 
-            // 2. Channel Jadwal Kuliah
             val scheduleChannel = NotificationChannel(
                 CHANNEL_SCHEDULE,
                 "Jadwal Kuliah",
@@ -43,7 +48,6 @@ object NotificationHelper {
                 setShowBadge(true)
             }
 
-            // 3. Channel Kegiatan Organisasi
             val eventsChannel = NotificationChannel(
                 CHANNEL_EVENTS,
                 "Kegiatan Organisasi",
@@ -54,6 +58,7 @@ object NotificationHelper {
                 setShowBadge(true)
             }
 
+            // Mendaftarkan seluruh channel sekaligus ke sistem operasi Android
             notificationManager.createNotificationChannels(listOf(tasksChannel, scheduleChannel, eventsChannel))
         }
     }
@@ -83,15 +88,15 @@ object NotificationHelper {
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message)) // Teks panjang dapat diekspansi
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
+            .setAutoCancel(true) // Otomatis hilang dari tray setelah diklik
             .setContentIntent(createContentIntent(context, "tasks"))
 
         try {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build())
         } catch (e: SecurityException) {
-            // Android 13+ bila izin belum diberikan user
+            // Ditangkap jika di Android 13+ user belum memberikan izin POST_NOTIFICATIONS
         }
     }
 
